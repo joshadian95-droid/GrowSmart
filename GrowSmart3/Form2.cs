@@ -28,14 +28,25 @@ namespace GrowSmart3
             flpMyplants.HorizontalScroll.Enabled = false;
             flpMyplants.HorizontalScroll.Visible = false;
             flpMyplants.HorizontalScroll.Maximum = 0;
-            flpMyplants.AutoScroll = true;
+            flpMyplants.AutoScroll = false;
+            flpCondition.HorizontalScroll.Enabled = false;
+            flpCondition.HorizontalScroll.Visible = false;
+            flpCondition.HorizontalScroll.Maximum = 0;
+            flpCondition.AutoScroll = false;   // set again so the change takes effect
+            flpHarvestreminder.FlowDirection = FlowDirection.TopDown;
+            flpHarvestreminder.WrapContents = false;
+            flpHarvestreminder.AutoScroll = true;
+            UserPlantRepository.PlantsChanged += OnPlantsChanged;
+            FormClosed += (s, e) => UserPlantRepository.PlantsChanged -= OnPlantsChanged;
 
         }
+        private bool _reloading;
         private List<UserPlantRow> _rows = new();
         private static readonly Color NavNormal = Color.FromArgb(45, 69, 47);
         private static readonly Color NavActive = Color.FromArgb(202, 219, 183);
         private addPlantspopup? _addPlantsView;
         private plantsView? _plantsView;
+        private readonly Dictionary<int, bool> _conditions = new();   // UserPlantId -> isHealthy
         private static Bitmap SetOpacity(Image image, float opacity)
         {
             Bitmap bmp = new Bitmap(image.Width, image.Height);
@@ -166,6 +177,8 @@ namespace GrowSmart3
             {
                 var rows = await UserPlantRepository.GetGrowingAsync();
                 _rows = rows;
+                LoadConditionList(rows);
+                LoadHarvestReminders(rows);
                 monthCalendar1.BoldedDates = rows.Select(r => r.ExpectedHarvestDate.Date).Distinct().ToArray();
                 monthCalendar1.UpdateBoldedDates();
                 flpMyplants.SuspendLayout();
@@ -189,5 +202,72 @@ namespace GrowSmart3
                 MessageBox.Show(this, ex.Message, "Could not load My Plants");
             }
         }
+        private void OnPlantsChanged()
+        {
+            if (IsDisposed) return;
+            BeginInvoke(new Action(() => _ = RefreshAsync()));   // safe from any thread
+        }
+
+        private async Task RefreshAsync()
+        {
+            if (_reloading) return;          // ignore overlapping refreshes
+            _reloading = true;
+            try { await LoadMyPlantsAsync(); }
+            finally { _reloading = false; }
+        }
+        private void LoadConditionList(List<UserPlantRow> rows)
+        {
+            flpCondition.SuspendLayout();
+            foreach (Control c in flpCondition.Controls.Cast<Control>().ToList())
+            {
+                flpCondition.Controls.Remove(c);
+                c.Dispose();
+            }
+
+            foreach (var row in rows)
+            {
+                var card = new plantConditionlayout();
+                card.SetPlant(row.UserPlantId, row.DisplayName, row.isHealthy);   // saved state
+                card.StatusChanged += OnConditionChanged;                         // save on click
+                flpCondition.Controls.Add(card);
+            }
+            flpCondition.ResumeLayout();
+        }
+
+        private async void OnConditionChanged(int userPlantId, bool isHealthy)
+        {
+            try
+            {
+                await UserPlantRepository.SetHealthAsync(userPlantId, isHealthy);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not save plant condition");
+            }
+        }
+        private const int HarvestWindowDays = 180;   // "near harvest" = within a week (or overdue)
+
+        private void LoadHarvestReminders(List<UserPlantRow> rows)
+        {
+            flpHarvestreminder.SuspendLayout();
+            foreach (Control c in flpHarvestreminder.Controls.Cast<Control>().ToList())
+            {
+                flpHarvestreminder.Controls.Remove(c);
+                c.Dispose();
+            }
+
+            var near = rows
+                .Where(r => (r.ExpectedHarvestDate.Date - DateTime.Today).Days <= HarvestWindowDays)
+                .OrderBy(r => r.ExpectedHarvestDate);
+
+            foreach (var row in near)
+            {
+                var card = new harvestReminderlayout();
+                card.SetPlant(row.UserPlantId, row.DisplayName, row.ExpectedHarvestDate);
+                flpHarvestreminder.Controls.Add(card);
+            }
+            flpHarvestreminder.ResumeLayout();
+        }
+
     }
 }
