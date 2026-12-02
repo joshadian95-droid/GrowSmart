@@ -6,6 +6,8 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Text;
 using System.Windows.Forms;
+using static System.Collections.Specialized.BitVector32;
+using static System.ComponentModel.Design.ObjectSelectorEditor;
 
 namespace GrowSmart3
 
@@ -38,14 +40,19 @@ namespace GrowSmart3
             flpHarvestreminder.AutoScroll = true;
             UserPlantRepository.PlantsChanged += OnPlantsChanged;
             FormClosed += (s, e) => UserPlantRepository.PlantsChanged -= OnPlantsChanged;
-
+            SetupNavigation();
         }
         private bool _reloading;
+        private readonly Dictionary<Button, Func<Control>> _sectionFactories = new();
+        private readonly Dictionary<Button, Control> _sections = new();
+        private Control? _currentSection;
         private List<UserPlantRow> _rows = new();
         private static readonly Color NavNormal = Color.FromArgb(45, 69, 47);
         private static readonly Color NavActive = Color.FromArgb(202, 219, 183);
         private addPlantspopup? _addPlantsView;
         private plantsView? _plantsView;
+        private Button? _currentButton;
+        private bool _animating;
         private readonly Dictionary<int, bool> _conditions = new();   // UserPlantId -> isHealthy
         private static Bitmap SetOpacity(Image image, float opacity)
         {
@@ -66,31 +73,76 @@ namespace GrowSmart3
 
         }
 
-        private void ShowSection(Panel selected, Button activtButton)
+        private async void ShowSection(Control section, Button active)
         {
-            //dashBoardPanel.Visible = selected == dashBoardPanel;
-            //myPlantpanel.Visible = selected == myPlantpanel;
-            //harvestLogPanel.Visible = selected == harvestLogPanel;
+            if (_animating || ReferenceEquals(_currentSection, section)) return;
 
-            foreach (Control c in flowLayoutPanel1.Controls)
+            // nav highlight right away
+            foreach (var b in _sectionFactories.Keys)
+                b.BackColor = b == active ? NavActive : NavNormal;
+
+            var prev = _currentSection;
+            var prevButton = _currentButton;
+            _currentSection = section;
+            _currentButton = active;
+
+            // first call (startup): no animation
+            if (prev == null)
             {
-                if (c is Button b)
-                {
-                    bool active = b == activtButton;
-                    b.BackColor = active ? NavActive : NavNormal;
-                    b.ForeColor = active ? NavActive : Color.White;
-                }
+                section.Visible = true;
+                section.BringToFront();
+                return;
             }
+
+            // slide direction follows the button order: lower button = slide up, higher = slide down
+            int dir = (prevButton != null && active.Top < prevButton.Top) ? -1 : 1;
+            await SlideAsync(prev, section, dir);
+        }
+
+        private async Task SlideAsync(Control prev, Control next, int dir)
+        {
+            _animating = true;
+
+            Rectangle area = prev.Bounds;                 // the area both sections share
+            DockStyle prevDock = prev.Dock, nextDock = next.Dock;
+            prev.Dock = next.Dock = DockStyle.None;       // docked controls can't be moved
+
+            next.Bounds = new Rectangle(area.X, area.Y + dir * area.Height, area.Width, area.Height);
+            next.Visible = true;
+            next.BringToFront();
+
+            const int duration = 250;                     // milliseconds
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < duration)
+            {
+                double t = sw.ElapsedMilliseconds / (double)duration;
+                double eased = 1 - Math.Pow(1 - t, 3);    // fast start, slow finish
+                int offset = (int)(area.Height * eased);
+
+                next.Top = area.Y + dir * (area.Height - offset);
+                prev.Top = area.Y - dir * offset;
+
+                await Task.Delay(10);
+            }
+
+            // finish: hide the old one and put both back exactly where they belong
+            prev.Visible = false;
+            prev.Bounds = area;
+            next.Bounds = area;
+            prev.Dock = prevDock;
+            next.Dock = nextDock;
+
+            _animating = false;
         }
 
         private void btnDashboard_Click(object sender, EventArgs e)
         {
-            ShowSection(dashBoardPanel, btnDashboard);
+            
         }
 
         private void btnMyplants_Click(object sender, EventArgs e)
         {
-            //ShowSection(myPlantpanel, btnMyplants);
+           
         }
 
         private void btnHarvestlog_Click(object sender, EventArgs e)
@@ -268,6 +320,42 @@ namespace GrowSmart3
             }
             flpHarvestreminder.ResumeLayout();
         }
+        private void SetupNavigation()
+        {
+            _sectionFactories[btnDashboard] = () => dashBoardPanel;      // Panel, already on the form
+            _sectionFactories[btnMyplants] = () => new myPlantssection(); // UserControl, created on demand
 
+            foreach (var btn in _sectionFactories.Keys)
+                btn.Click += NavButton_Click;
+
+            // start on the dashboard
+            _sections[btnDashboard] = dashBoardPanel;
+            ShowSection(dashBoardPanel, btnDashboard);
+        }
+        private async void NavButton_Click(object? sender, EventArgs e)
+        {
+            if (sender is not Button btn) return;
+
+            if (!_sections.TryGetValue(btn, out var section))
+            {
+                section = _sectionFactories[btn]();
+
+                // only the user controls need adding; the panel is already on the form
+                if (!ReferenceEquals(section, dashBoardPanel))
+                {
+                    section.Dock = dashBoardPanel.Dock;          // copy how the panel is placed
+                    section.Bounds = dashBoardPanel.Bounds;      // same area as the panel
+                    section.Anchor = dashBoardPanel.Anchor;
+                    section.Visible = false;
+                    dashBoardPanel.Parent!.Controls.Add(section);
+                }
+                _sections[btn] = section;
+            }
+
+            ShowSection(section, btn);
+
+            if (ReferenceEquals(section, dashBoardPanel))
+                await LoadMyPlantsAsync();   // refresh the dashboard lists
+        }
     }
 }
