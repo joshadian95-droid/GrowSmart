@@ -36,26 +36,28 @@
             btnHarvestlog = new Button();
             dashBoardPanel = new Panel();
             panelReminder = new Panel();
+            panel2 = new Panel();
+            flpCondition = new FlowLayoutPanel();
             flpHarvestreminder = new FlowLayoutPanel();
             label5 = new Label();
             label2 = new Label();
-            flpCondition = new FlowLayoutPanel();
-            label4 = new Label();
             pnlMyplants = new Panel();
             flpMyplants = new FlowLayoutPanel();
             checkedListBox1 = new CheckedListBox();
-            label3 = new Label();
             btnNewPlant = new Button();
             panel1 = new Panel();
             monthCalendar1 = new MonthCalendar();
             label1 = new Label();
+            label3 = new Label();
+            plantNotification = new PictureBox();
             flowLayoutPanel1.SuspendLayout();
             dashBoardPanel.SuspendLayout();
             panelReminder.SuspendLayout();
+            panel2.SuspendLayout();
             flpHarvestreminder.SuspendLayout();
-            flpCondition.SuspendLayout();
             pnlMyplants.SuspendLayout();
             flpMyplants.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)plantNotification).BeginInit();
             SuspendLayout();
             // 
             // flowLayoutPanel1
@@ -129,20 +131,40 @@
             // panelReminder
             // 
             panelReminder.BackColor = Color.White;
+            panelReminder.Controls.Add(plantNotification);
+            panelReminder.Controls.Add(panel2);
             panelReminder.Controls.Add(flpHarvestreminder);
             panelReminder.Controls.Add(label2);
-            panelReminder.Controls.Add(flpCondition);
-            panelReminder.Location = new Point(8, 81);
+            panelReminder.Location = new Point(8, 69);
             panelReminder.Margin = new Padding(3, 4, 3, 4);
             panelReminder.Name = "panelReminder";
-            panelReminder.Size = new Size(438, 248);
+            panelReminder.Size = new Size(438, 260);
             panelReminder.TabIndex = 7;
+            // 
+            // panel2
+            // 
+            panel2.BackColor = Color.FromArgb(202, 219, 183);
+            panel2.Controls.Add(label3);
+            panel2.Controls.Add(flpCondition);
+            panel2.Location = new Point(17, 60);
+            panel2.Name = "panel2";
+            panel2.Size = new Size(223, 185);
+            panel2.TabIndex = 3;
+            // 
+            // flpCondition
+            // 
+            flpCondition.BackColor = Color.FromArgb(202, 219, 183);
+            flpCondition.Location = new Point(3, 34);
+            flpCondition.Margin = new Padding(3, 4, 3, 4);
+            flpCondition.Name = "flpCondition";
+            flpCondition.Size = new Size(217, 147);
+            flpCondition.TabIndex = 0;
             // 
             // flpHarvestreminder
             // 
             flpHarvestreminder.BackColor = Color.FromArgb(202, 219, 183);
             flpHarvestreminder.Controls.Add(label5);
-            flpHarvestreminder.Location = new Point(256, 44);
+            flpHarvestreminder.Location = new Point(256, 60);
             flpHarvestreminder.Name = "flpHarvestreminder";
             flpHarvestreminder.Size = new Size(165, 185);
             flpHarvestreminder.TabIndex = 2;
@@ -165,26 +187,6 @@
             label2.TabIndex = 1;
             label2.Text = "Reminder";
             // 
-            // flpCondition
-            // 
-            flpCondition.BackColor = Color.FromArgb(202, 219, 183);
-            flpCondition.Controls.Add(label4);
-            flpCondition.Location = new Point(14, 44);
-            flpCondition.Margin = new Padding(3, 4, 3, 4);
-            flpCondition.Name = "flpCondition";
-            flpCondition.Size = new Size(225, 185);
-            flpCondition.TabIndex = 0;
-            // 
-            // label4
-            // 
-            label4.AutoSize = true;
-            label4.ForeColor = SystemColors.ActiveCaptionText;
-            label4.Location = new Point(3, 0);
-            label4.Name = "label4";
-            label4.Size = new Size(111, 20);
-            label4.TabIndex = 0;
-            label4.Text = "Plant Condition";
-            // 
             // pnlMyplants
             // 
             pnlMyplants.Controls.Add(flpMyplants);
@@ -198,13 +200,11 @@
             // 
             flpMyplants.AutoScroll = true;
             flpMyplants.Controls.Add(checkedListBox1);
-            flpMyplants.Controls.Add(label3);
-            flpMyplants.Dock = DockStyle.Fill;
             flpMyplants.FlowDirection = FlowDirection.TopDown;
-            flpMyplants.Location = new Point(0, 0);
+            flpMyplants.Location = new Point(14, 53);
             flpMyplants.Margin = new Padding(3, 4, 3, 4);
             flpMyplants.Name = "flpMyplants";
-            flpMyplants.Size = new Size(438, 259);
+            flpMyplants.Size = new Size(407, 187);
             flpMyplants.TabIndex = 0;
             flpMyplants.WrapContents = false;
             flpMyplants.Paint += flpMyplants_Paint;
@@ -216,16 +216,6 @@
             checkedListBox1.Name = "checkedListBox1";
             checkedListBox1.Size = new Size(9, 4);
             checkedListBox1.TabIndex = 0;
-            // 
-            // label3
-            // 
-            label3.AutoSize = true;
-            label3.ForeColor = SystemColors.ButtonHighlight;
-            label3.Location = new Point(3, 10);
-            label3.Name = "label3";
-            label3.Size = new Size(72, 20);
-            label3.TabIndex = 1;
-            label3.Text = "My Plants";
             // 
             // btnNewPlant
             // 
@@ -266,6 +256,25 @@
             label1.TabIndex = 0;
             label1.Text = "label1";
             // 
+            // label3
+            // 
+            label3.AutoSize = true;
+            label3.Location = new Point(14, 8);
+            label3.Name = "label3";
+            label3.Size = new Size(111, 20);
+            label3.TabIndex = 1;
+            label3.Text = "Plant Condition";
+            // 
+            // plantNotification
+            // 
+            plantNotification.BackgroundImage = Properties.Resources.notifications;
+            plantNotification.BackgroundImageLayout = ImageLayout.Zoom;
+            plantNotification.Location = new Point(17, 13);
+            plantNotification.Name = "plantNotification";
+            plantNotification.Size = new Size(33, 33);
+            plantNotification.TabIndex = 4;
+            plantNotification.TabStop = false;
+            // 
             // Form2
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
@@ -281,13 +290,13 @@
             dashBoardPanel.PerformLayout();
             panelReminder.ResumeLayout(false);
             panelReminder.PerformLayout();
+            panel2.ResumeLayout(false);
+            panel2.PerformLayout();
             flpHarvestreminder.ResumeLayout(false);
             flpHarvestreminder.PerformLayout();
-            flpCondition.ResumeLayout(false);
-            flpCondition.PerformLayout();
             pnlMyplants.ResumeLayout(false);
             flpMyplants.ResumeLayout(false);
-            flpMyplants.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)plantNotification).EndInit();
             ResumeLayout(false);
         }
 
@@ -307,10 +316,11 @@
         private FlowLayoutPanel flpMyplants;
         private CheckedListBox checkedListBox1;
         private Panel panelReminder;
-        private Label label3;
         private FlowLayoutPanel flpCondition;
-        private Label label4;
         private FlowLayoutPanel flpHarvestreminder;
         private Label label5;
+        private Panel panel2;
+        private Label label3;
+        private PictureBox plantNotification;
     }
 }

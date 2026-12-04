@@ -6,9 +6,13 @@ namespace GrowSmart3;   // change to match the namespace at the top of your Form
 // One page of plants for the browser, plus how many plants match in total
 public record PlantPage(List<PlantTypeItem> Items, int Total);
 
+
 // This file REPLACES the earlier UserPlantRepository.cs. It keeps the old methods and adds three new ones.
 public static class UserPlantRepository
 {
+    public static event Action<List<UserPlantRow>>? PlantsLoaded;
+    public static event Action? PlantsChanged;
+    public static event Action<int, bool>? HealthChanged;   // plant id, isHealthy
     // ---------- Used by the plant browser (new) ----------
 
     // One page of plants for a category and search text. category1/category2 = null means all categories.
@@ -147,7 +151,7 @@ WHERE PlantTypeId = @typeId;";
         int rows = await cmd.ExecuteNonQueryAsync();
         if (rows == 0)
             throw new InvalidOperationException("That plant type was not found in the database.");
-        
+        await ReloadAsync();   // so that the My Plants section updates automatically
     }
 
     // The plants shown in the My Plants section (newest first)
@@ -258,8 +262,6 @@ WHERE PlantTypeId = @typeId;";
         await using var cmd = new SqlCommand(sql, conn);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync());
     }
-    public static event Action? PlantsChanged;
-    
     public static async Task SetHealthAsync(int userPlantId, bool isHealthy)
     {
         const string sql = "UPDATE dbo.UserPlants SET IsHealthy = @healthy WHERE UserPlantId = @id;";
@@ -271,6 +273,11 @@ WHERE PlantTypeId = @typeId;";
         cmd.Parameters.Add("@healthy", SqlDbType.Bit).Value = isHealthy;
         cmd.Parameters.Add("@id", SqlDbType.Int).Value = userPlantId;
         await cmd.ExecuteNonQueryAsync();
+        HealthChanged?.Invoke(userPlantId, isHealthy);
     }
-    
+    public static async Task ReloadAsync()
+    {
+        var rows = await GetGrowingAsync();
+        PlantsLoaded?.Invoke(rows);
+    }
 }

@@ -32,7 +32,7 @@ namespace GrowSmart3
             plantName.Text = CleanName(row.DisplayName);
             plantCategory.Text = PlantLabels.Category(row.Category);   // your existing helper
             plantLocation.Text = row.Location;
-            plantCondition.Text = row.isHealthy ? "Healthy" : "Rotting";
+            SetCondition(row.isHealthy);
 
             int days = (row.NextWaterDate.Date - DateTime.Today).Days;
             waterDay.Text = days < 0 ? $"Overdue {-days}d"
@@ -57,6 +57,11 @@ namespace GrowSmart3
 
             string result = kept.Length > 0 ? string.Join(' ', kept) : text.Trim();
             return result.Trim();
+        }
+        public void SetCondition(bool isHealthy)
+        {
+            plantCondition.Text = isHealthy ? "Healthy" : "Rotting";
+            //plantCondition.ForeColor = isHealthy ? Color.White : Color.FromArgb(244, 255, 233);
         }
         private void allPlantslayout_Load(object sender, EventArgs e)
         {

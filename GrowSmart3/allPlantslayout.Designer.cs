@@ -87,9 +87,9 @@
             // plantLocation
             // 
             plantLocation.Font = new Font("Segoe UI", 6F);
-            plantLocation.Location = new Point(268, 31);
+            plantLocation.Location = new Point(258, 27);
             plantLocation.Name = "plantLocation";
-            plantLocation.Size = new Size(94, 50);
+            plantLocation.Size = new Size(57, 50);
             plantLocation.TabIndex = 5;
             plantLocation.Text = "label2";
             plantLocation.TextAlign = ContentAlignment.MiddleCenter;
@@ -106,7 +106,7 @@
             Controls.Add(plantName);
             Controls.Add(plantPicture);
             Name = "allPlantslayout";
-            Size = new Size(362, 99);
+            Size = new Size(320, 99);
             Load += allPlantslayout_Load;
             ((System.ComponentModel.ISupportInitialize)plantPicture).EndInit();
             ResumeLayout(false);

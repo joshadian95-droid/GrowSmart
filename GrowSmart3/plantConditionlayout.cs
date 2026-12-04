@@ -117,6 +117,12 @@ namespace GrowSmart3
             string result = kept.Length > 0 ? string.Join(' ', kept) : text.Trim();
             return result.Trim();
         }
+        // update from outside without raising StatusChanged (no save loop)
+        public void SetHealthy(bool healthy)
+        {
+            if (healthy == IsHealthy) return;
+            ApplyStatus(healthy, animate: true);
+        }
         private void plantName_Click(object sender, EventArgs e)
         {
 

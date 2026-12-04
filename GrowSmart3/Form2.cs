@@ -38,9 +38,21 @@ namespace GrowSmart3
             flpHarvestreminder.FlowDirection = FlowDirection.TopDown;
             flpHarvestreminder.WrapContents = false;
             flpHarvestreminder.AutoScroll = true;
-            UserPlantRepository.PlantsChanged += OnPlantsChanged;
-            FormClosed += (s, e) => UserPlantRepository.PlantsChanged -= OnPlantsChanged;
+            UserPlantRepository.PlantsLoaded += OnPlantsLoaded;
+            FormClosed += (s, e) => UserPlantRepository.PlantsLoaded -= OnPlantsLoaded;
             SetupNavigation();
+            UserPlantRepository.HealthChanged += (id, healthy) =>
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                BeginInvoke(new Action(() =>
+                {
+                    flpCondition.Controls.OfType<plantConditionlayout>()
+                        .FirstOrDefault(c => c.UserPlantId == id)?.SetHealthy(healthy);
+                }));
+            };
+
+            plantNotification.Click += (s, e) => ToggleNotifications();
+     
         }
         private bool _reloading;
         private readonly Dictionary<Button, Func<Control>> _sectionFactories = new();
@@ -54,6 +66,15 @@ namespace GrowSmart3
         private Button? _currentButton;
         private bool _animating;
         private readonly Dictionary<int, bool> _conditions = new();   // UserPlantId -> isHealthy
+        private readonly HashSet<int> _notified = new();      // plants already announced today
+        private readonly HashSet<int> _usedSlots = new();     // vertical positions in use
+        private const int MaxToasts = 3;                     // don't flood the screen
+        private const int MaxMyPlants = 3;
+        private readonly Queue<UserPlantRow> _toastQueue = new();
+        private int _activeToasts;
+        private DateTime _notifiedDay = DateTime.Today;
+        private allNotification? _allNotification;
+        private List<UserPlantRow> _lastRows = new();
         private static Bitmap SetOpacity(Image image, float opacity)
         {
             Bitmap bmp = new Bitmap(image.Width, image.Height);
@@ -228,44 +249,41 @@ namespace GrowSmart3
             try
             {
                 var rows = await UserPlantRepository.GetGrowingAsync();
-                _rows = rows;
-                LoadConditionList(rows);
-                LoadHarvestReminders(rows);
-                monthCalendar1.BoldedDates = rows.Select(r => r.ExpectedHarvestDate.Date).Distinct().ToArray();
-                monthCalendar1.UpdateBoldedDates();
-                flpMyplants.SuspendLayout();
-                foreach (Control c in flpMyplants.Controls.Cast<Control>().ToList())
-                {
-                    flpMyplants.Controls.Remove(c);
-                    c.Dispose();
-                }
-
-                // GetGrowingAsync returns newest first, so add in that order
-                foreach (var row in rows)
-                {
-                    var item = new plantsListlayout();
-                    item.SetPlant(row);
-                    flpMyplants.Controls.Add(item);
-                }
-                flpMyplants.ResumeLayout();
+                ApplyRows(rows);
             }
             catch (Exception ex)
             {
                 MessageBox.Show(this, ex.Message, "Could not load My Plants");
             }
         }
-        private void OnPlantsChanged()
+        private void LoadMyPlantsList(List<UserPlantRow> rows)
         {
-            if (IsDisposed) return;
-            BeginInvoke(new Action(() => _ = RefreshAsync()));   // safe from any thread
-        }
+            flpMyplants.SuspendLayout();
+            foreach (Control c in flpMyplants.Controls.Cast<Control>().ToList())
+            {
+                flpMyplants.Controls.Remove(c);
+                c.Dispose();
+            }
 
-        private async Task RefreshAsync()
+            // rows are newest first, so Take(3) gives the 3 latest plants
+            foreach (var row in rows.Take(MaxMyPlants))
+            {
+                var item = new plantsListlayout();
+                item.SetPlant(row);
+                flpMyplants.Controls.Add(item);
+            }
+            flpMyplants.ResumeLayout();
+        }
+        private void ApplyRows(List<UserPlantRow> rows)
         {
-            if (_reloading) return;          // ignore overlapping refreshes
-            _reloading = true;
-            try { await LoadMyPlantsAsync(); }
-            finally { _reloading = false; }
+            _rows = rows;
+            LoadConditionList(rows);
+            // ...the calendar and flpMyplants code that was after GetGrowingAsync...
+            LoadMyPlantsList(rows);
+            LoadHarvestReminders(rows);
+            _lastRows = rows;
+            _allNotification?.SetReminders(rows);
+            ShowWaterNotifications(rows);
         }
         private void LoadConditionList(List<UserPlantRow> rows)
         {
@@ -285,7 +303,12 @@ namespace GrowSmart3
             }
             flpCondition.ResumeLayout();
         }
-
+        private void OnPlantsLoaded(List<UserPlantRow> rows)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) BeginInvoke(new Action(() => ApplyRows(rows)));
+            else ApplyRows(rows);
+        }
         private async void OnConditionChanged(int userPlantId, bool isHealthy)
         {
             try
@@ -356,6 +379,116 @@ namespace GrowSmart3
 
             if (ReferenceEquals(section, dashBoardPanel))
                 await LoadMyPlantsAsync();   // refresh the dashboard lists
+        }
+        private void ShowWaterNotifications(List<UserPlantRow> rows)
+        {
+            if (_notifiedDay != DateTime.Today) { _notified.Clear(); _notifiedDay = DateTime.Today; }
+
+            foreach (var row in rows.Where(r => r.NextWaterDate.Date <= DateTime.Today))
+                if (_notified.Add(row.UserPlantId))      // false if already announced today
+                    _toastQueue.Enqueue(row);
+
+            _ = PumpToastsAsync();
+        }
+
+        private bool _pumping;
+
+        private async Task PumpToastsAsync()
+        {
+            if (_pumping) return;                        // one pump loop at a time
+            _pumping = true;
+            try
+            {
+                while (_toastQueue.Count > 0 && !IsDisposed)
+                {
+                    if (_activeToasts >= MaxToasts)
+                    {
+                        await Task.Delay(200);           // wait for a slot to free up
+                        continue;
+                    }
+
+                    var row = _toastQueue.Dequeue();
+                    _activeToasts++;
+                    _ = ShowToastAndReleaseAsync(row);
+                    await Task.Delay(350);               // small gap so they cascade in
+                }
+            }
+            finally { _pumping = false; }
+        }
+
+        private async Task ShowToastAndReleaseAsync(UserPlantRow row)
+        {
+            try { await ShowToastAsync(row); }
+            finally { _activeToasts--; }
+        }
+
+        private async Task ShowToastAsync(UserPlantRow row)
+        {
+            var toast = new popupNotiflayout();
+            bool overdue = row.NextWaterDate.Date < DateTime.Today;
+            toast.SetPlant(row.DisplayName, overdue ? "Overdue for water" : "Need water");
+
+            int slot = 0;
+            while (_usedSlots.Contains(slot)) slot++;
+            _usedSlots.Add(slot);
+
+            int y = 16 + slot * (toast.Height + 8);
+            int hiddenX = ClientSize.Width;
+            int shownX = ClientSize.Width - toast.Width - 16;
+
+            toast.Location = new Point(hiddenX, y);
+            Controls.Add(toast);
+            toast.BringToFront();
+
+            try
+            {
+                await SlideXAsync(toast, hiddenX, shownX, 300);   // slide in
+                await Task.Delay(4000);                           // stay visible
+                await SlideXAsync(toast, shownX, hiddenX, 250);   // slide out
+            }
+            finally
+            {
+                _usedSlots.Remove(slot);
+                if (!IsDisposed) Controls.Remove(toast);
+                toast.Dispose();
+            }
+        }
+
+        private static async Task SlideXAsync(Control c, int from, int to, int ms)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < ms)
+            {
+                if (c.IsDisposed) return;
+                double t = sw.ElapsedMilliseconds / (double)ms;
+                double eased = 1 - Math.Pow(1 - t, 3);            // fast start, soft landing
+                c.Left = from + (int)((to - from) * eased);
+                await Task.Delay(10);
+            }
+            if (!c.IsDisposed) c.Left = to;
+        }
+        private void ToggleNotifications()
+        {
+            if (_allNotification == null)
+            {
+                _allNotification = new allNotification
+                {
+                    Dock = DockStyle.None,
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                    Visible = false
+                };
+                Controls.Add(_allNotification);
+            }
+
+            if (_allNotification.Visible) { _allNotification.Visible = false; return; }
+
+            _allNotification.SetReminders(_lastRows);
+
+            // position just under the bell, in Form2 coordinates
+            Point p = PointToClient(plantNotification.Parent!.PointToScreen(new Point(plantNotification.Left, plantNotification.Bottom + 4)));
+            _allNotification.Location = p;
+            _allNotification.Visible = true;
+            _allNotification.BringToFront();
         }
     }
 }
