@@ -1,0 +1,2 @@
+﻿<PackageReference Include="Microsoft.Data.SqlClient" Version="*"><PropertyGroup>  <UserSecretsId>22f40c34-b748-40e2-9558-1b330b57f015</UserSecretsId>
+  </PropertyGroup></PackageReference>
