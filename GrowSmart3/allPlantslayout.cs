@@ -12,6 +12,8 @@ namespace GrowSmart3
     public partial class allPlantslayout : UserControl
     {
         public int UserPlantId { get; private set; }
+        public UserPlantRow? Row { get; private set; }
+        public event Action<UserPlantRow>? PlantClicked;
         public allPlantslayout()
         {
             InitializeComponent();
@@ -19,14 +21,17 @@ namespace GrowSmart3
             Dock = DockStyle.None;
             Anchor = AnchorStyles.Top | AnchorStyles.Left;
             MinimumSize = MaximumSize = Size;
-
             plantName.AutoEllipsis = true;
             plantLocation.AutoEllipsis = true;
             plantLocation.AutoEllipsis = true;
             Disposed += (s, e) => plantPicture.Image?.Dispose();
+            Click += (s, e) => { if (Row != null) PlantClicked?.Invoke(Row); };
+            Cursor = Cursors.Hand;
+            HookClicks(this);
         }
         public void SetPlant(UserPlantRow row)
         {
+            Row = row;
             UserPlantId = row.UserPlantId;
 
             plantName.Text = CleanName(row.DisplayName);
@@ -66,6 +71,15 @@ namespace GrowSmart3
         private void allPlantslayout_Load(object sender, EventArgs e)
         {
 
+        }
+        private void HookClicks(Control parent)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                c.Click += (s, e) => { if (Row != null) PlantClicked?.Invoke(Row); };
+                c.Cursor = Cursors.Hand;
+                HookClicks(c);
+            }
         }
     }
 }

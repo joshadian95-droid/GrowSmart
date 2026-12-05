@@ -8,6 +8,7 @@ using System.Windows.Forms;
 
 namespace GrowSmart3
 {
+
     public partial class myPlantssection : UserControl
     {
         public myPlantssection()
@@ -27,6 +28,8 @@ namespace GrowSmart3
             Click += (s, e) => { if (_categoryPopup != null) _categoryPopup.Visible = false; };
             flpPlantslist.Click += (s, e) => { if (_categoryPopup != null) _categoryPopup.Visible = false; };
         }
+        private plantsInfo? _info;
+        private bool _infoAnimating;
         private List<UserPlantRow> _rows = new();
         private plantsCategorylist? _categoryPopup;
         private string _filter = "All";
@@ -83,6 +86,7 @@ namespace GrowSmart3
 
         private void ApplyFilter()
         {
+            HidePlantInfo();
             var shown = _rows.Where(r => plantsCategorylist.Matches(r, _filter)).ToList();
 
             flpPlantslist.SuspendLayout();
@@ -96,6 +100,7 @@ namespace GrowSmart3
             {
                 var card = new allPlantslayout();
                 card.SetPlant(row);
+                card.PlantClicked += ShowPlantInfo;
                 flpPlantslist.Controls.Add(card);
             }
             flpPlantslist.ResumeLayout();
@@ -114,6 +119,52 @@ namespace GrowSmart3
             _rows = rows;
             ApplyFilter();                                            // keeps the selected category
             if (_categoryPopup is { Visible: true }) _categoryPopup.SetData(rows);
+        }
+        private async void ShowPlantInfo(UserPlantRow row)
+        {
+            if (_infoAnimating) return;
+
+            if (_info == null)
+            {
+                _info = new plantsInfo { Visible = false };
+                _info.Click += (s, e) => HidePlantInfo();           // click the popup to close
+                foreach (Control c in _info.Controls) c.Click += (s, e) => HidePlantInfo();
+                Controls.Add(_info);
+            }
+
+            _info.SetPlant(row);
+
+            int x = 410;
+            int y = 90;
+
+            _infoAnimating = true;
+            _info.Location = new Point(x, ClientSize.Height);        // start below the section
+            _info.Visible = true;
+            _info.BringToFront();
+
+            int from = _info.Top;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < 250)
+            {
+                double t = sw.ElapsedMilliseconds / 250.0;
+                _info.Top = from + (int)((y - from) * (1 - Math.Pow(1 - t, 3)));
+                await Task.Delay(10);
+            }
+            _info.Top = y;
+            _infoAnimating = false;
+        }
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.Escape && _info is { Visible: true })
+            {
+                HidePlantInfo();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+        private void HidePlantInfo()
+        {
+            if (_info != null) _info.Visible = false;
         }
     }
 }
