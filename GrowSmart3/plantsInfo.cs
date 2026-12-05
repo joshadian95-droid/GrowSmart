@@ -25,7 +25,7 @@ namespace GrowSmart3
 
             plantName.Text = CleanName(row.CommonName);
             plantCategory.Text = PlantLabels.Category(row.Category);
-            plantCondition.Text = row.isHealthy ? "Healthy" : "Rotting";
+            plantCondition.Text = row.IsHealthy ? "Healthy" : "Rotting";
             plantDate.Text = row.PlantingDate.ToString("MMM d, yyyy");
             harvestDate.Text = row.ExpectedHarvestDate.ToString("MMM d, yyyy");
 
@@ -37,6 +37,7 @@ namespace GrowSmart3
 
             plantPicture.Image?.Dispose();
             plantPicture.Image = PlantImageService.MakeInitialImage(row.DisplayName);
+            _ = PlantPictures.ApplyAsync(plantPicture, row);
         }
         private static string CleanName(string? name)
         {
@@ -52,6 +53,20 @@ namespace GrowSmart3
 
             string result = kept.Length > 0 ? string.Join(' ', kept) : text.Trim();
             return result.Trim();
+        }
+        public static async Task ApplyAsync(PictureBox box, PlantTypeItem plant)
+        {
+            box.SizeMode = PictureBoxSizeMode.Zoom;
+            box.Image?.Dispose();
+            box.Image = PlantImageService.MakeInitialImage(plant.CommonName);
+
+            var img = await PlantImageService.GetImageAsync(plant);
+            if (img == null) return;
+            if (box.IsDisposed) { img.Dispose(); return; }
+
+            var old = box.Image;
+            box.Image = img;
+            old?.Dispose();
         }
     }
 }

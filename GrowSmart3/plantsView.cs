@@ -40,7 +40,6 @@ namespace GrowSmart3
             string commonName = CleanName(plant.CommonName);
             plantName.Text = commonName;
             plantCategory.Text = string.IsNullOrWhiteSpace(plant.Category) ? "" : char.ToUpper(plant.Category[0]) + plant.Category[1..];
-            plantPicture.Image = MakeInitialImage(commonName);
 
 
             DateTime planting = DateTime.Today;   // or the planting date picker's value
@@ -48,10 +47,11 @@ namespace GrowSmart3
             DateTime latest = planting.AddDays(plant.DaysMax);
 
             string from = plant.MaturityFrom == "transplant" ? "from transplanting" : "from seed";
-
+            _ = PlantPictures.ApplyAsync(plantPicture, plant);
             expectedHarvest.Text = plant.DaysMin == plant.DaysMax
                 ? $"Expected harvest:\n{earliest:MMM d, yyyy} ({from})"
                 : $"Expected harvest:\n{earliest:MMM d} to {latest:MMM d, yyyy}";
+
         }
 
         private static string CleanName(string? name)
@@ -118,7 +118,20 @@ namespace GrowSmart3
                 // keep the letter placeholder
             }
         }
+        public static async Task ApplyAsync(PictureBox box, PlantTypeItem plant)
+        {
+            box.SizeMode = PictureBoxSizeMode.Zoom;
+            box.Image?.Dispose();
+            box.Image = PlantImageService.MakeInitialImage(plant.CommonName);
 
+            var img = await PlantImageService.GetImageAsync(plant);
+            if (img == null) return;
+            if (box.IsDisposed) { img.Dispose(); return; }
+
+            var old = box.Image;
+            box.Image = img;
+            old?.Dispose();
+        }
         private async void plotList_ItemClicked_1(object sender, ToolStripItemClickedEventArgs e)
         {
             await BuildPlotMenuAsync();

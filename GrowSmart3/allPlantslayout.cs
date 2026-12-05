@@ -33,20 +33,34 @@ namespace GrowSmart3
         {
             Row = row;
             UserPlantId = row.UserPlantId;
-
+            _ = PlantPictures.ApplyAsync(plantPicture, row);
             plantName.Text = CleanName(row.DisplayName);
             plantCategory.Text = PlantLabels.Category(row.Category);   // your existing helper
             plantLocation.Text = row.Location;
-            SetCondition(row.isHealthy);
+            SetCondition(row.IsHealthy);
 
             int days = (row.NextWaterDate.Date - DateTime.Today).Days;
             waterDay.Text = days < 0 ? $"Overdue {-days}d"
                           : days == 0 ? "Water today"
                           : days == 1 ? "Water tomorrow"
                           : $"Water in {days} days";
+            _ = LoadPictureAsync(row);
+        }
+        private async Task LoadPictureAsync(UserPlantRow row)
+        {
             plantPicture.SizeMode = PictureBoxSizeMode.Zoom;
             plantPicture.Image?.Dispose();
-            plantPicture.Image = PlantImageService.MakeInitialImage(row.DisplayName);   // default: initial letter
+            plantPicture.Image = PlantImageService.MakeInitialImage(row.DisplayName);
+
+            if (row.UserPlantId <= 0) return;
+
+            var img = await PlantImageService.GetImageAsync(row.UserPlantId, row.CommonName);
+            if (img == null) return;
+            if (IsDisposed) { img.Dispose(); return; }
+
+            var old = plantPicture.Image;
+            plantPicture.Image = img;
+            old?.Dispose();
         }
         private static string CleanName(string? name)
         {

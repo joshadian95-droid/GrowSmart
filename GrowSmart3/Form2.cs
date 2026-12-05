@@ -27,10 +27,10 @@ namespace GrowSmart3
             flpMyplants.WrapContents = false;
             Load += async (s, e) => await LoadMyPlantsAsync();
             // turn off horizontal scrolling, keep vertical
-            flpMyplants.HorizontalScroll.Enabled = false;
-            flpMyplants.HorizontalScroll.Visible = false;
+            flpMyplants.HorizontalScroll.Enabled = true;
+            flpMyplants.HorizontalScroll.Visible = true;
             flpMyplants.HorizontalScroll.Maximum = 0;
-            flpMyplants.AutoScroll = false;
+            flpMyplants.AutoScroll = true;
             flpCondition.HorizontalScroll.Enabled = false;
             flpCondition.HorizontalScroll.Visible = false;
             flpCondition.HorizontalScroll.Maximum = 0;
@@ -51,6 +51,10 @@ namespace GrowSmart3
                 }));
             };
 
+            KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Escape) {HideHarvestPopup(); }
+            };
             plantNotification.Click += (s, e) => ToggleNotifications();
      
         }
@@ -69,12 +73,15 @@ namespace GrowSmart3
         private readonly HashSet<int> _notified = new();      // plants already announced today
         private readonly HashSet<int> _usedSlots = new();     // vertical positions in use
         private const int MaxToasts = 3;                     // don't flood the screen
-        private const int MaxMyPlants = 3;
+        private const int MaxMyPlants = 10;
         private readonly Queue<UserPlantRow> _toastQueue = new();
         private int _activeToasts;
         private DateTime _notifiedDay = DateTime.Today;
+        private DateTime _harvestShownDay;
         private allNotification? _allNotification;
         private List<UserPlantRow> _lastRows = new();
+        private harvestDaypopup? _harvestPopup;
+        private List<UserPlantRow> HarvestToday() => _rows.Where(r => r.ExpectedHarvestDate.Date == DateTime.Today).ToList();
         private static Bitmap SetOpacity(Image image, float opacity)
         {
             Bitmap bmp = new Bitmap(image.Width, image.Height);
@@ -276,11 +283,21 @@ namespace GrowSmart3
         }
         private void ApplyRows(List<UserPlantRow> rows)
         {
+
             _rows = rows;
             LoadConditionList(rows);
             // ...the calendar and flpMyplants code that was after GetGrowingAsync...
             LoadMyPlantsList(rows);
             LoadHarvestReminders(rows);
+            if (_harvestShownDay != DateTime.Today)
+            {
+                var today = HarvestToday();
+                if (today.Count > 0)
+                {
+                    _harvestShownDay = DateTime.Today;   // only mark it once something was shown
+                    ShowHarvestPopup(today);
+                }
+            }
             _lastRows = rows;
             _allNotification?.SetReminders(rows);
             ShowWaterNotifications(rows);
@@ -297,7 +314,7 @@ namespace GrowSmart3
             foreach (var row in rows)
             {
                 var card = new plantConditionlayout();
-                card.SetPlant(row.UserPlantId, row.DisplayName, row.isHealthy);   // saved state
+                card.SetPlant(row.UserPlantId, row.DisplayName, row.IsHealthy);   // saved state
                 card.StatusChanged += OnConditionChanged;                         // save on click
                 flpCondition.Controls.Add(card);
             }
@@ -339,9 +356,33 @@ namespace GrowSmart3
             {
                 var card = new harvestReminderlayout();
                 card.SetPlant(row.UserPlantId, row.DisplayName, row.ExpectedHarvestDate);
+                card.DayClicked += day => ShowHarvestPopup(_rows.Where(r => r.ExpectedHarvestDate.Date == day.Date).ToList());
                 flpHarvestreminder.Controls.Add(card);
             }
             flpHarvestreminder.ResumeLayout();
+        }
+        private void ShowHarvestPopup(List<UserPlantRow> plants)
+        {
+            if (plants.Count == 0) return;
+
+            if (_harvestPopup == null)
+            {
+                _harvestPopup = new harvestDaypopup { Visible = false };
+                _harvestPopup.Click += (s, e) => HideHarvestPopup();
+                Controls.Add(_harvestPopup);
+            }
+
+            _harvestPopup.SetDay(plants);
+            _harvestPopup.Location = new Point(
+                (ClientSize.Width - _harvestPopup.Width) / 2,
+                (ClientSize.Height - _harvestPopup.Height) / 2);
+            _harvestPopup.Visible = true;
+            _harvestPopup.BringToFront();
+        }
+
+        private void HideHarvestPopup()
+        {
+            if (_harvestPopup != null) _harvestPopup.Visible = false;
         }
         private void SetupNavigation()
         {

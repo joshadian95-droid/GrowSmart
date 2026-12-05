@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
+using Microsoft.Win32;
 
 namespace GrowSmart3;   // change to match the namespace at the top of your Form2.cs
 
@@ -158,16 +159,17 @@ WHERE PlantTypeId = @typeId;";
     public static async Task<List<UserPlantRow>> GetGrowingAsync()
     {
         const string sql = @"
-        SELECT up.UserPlantId,
-               COALESCE(NULLIF(up.Nickname, N''), pt.CommonName) AS DisplayName,
-               pt.CommonName, pt.Category, up.Quantity, up.Location,
-               up.PlantingDate, up.ExpectedHarvestDate,
-               DATEADD(DAY, up.WaterEveryDays, up.LastWateredDate) AS NextWaterDate,
-               up.IsHealthy
-        FROM dbo.UserPlants AS up
-        JOIN dbo.PlantTypes AS pt ON pt.PlantTypeId = up.PlantTypeId
-        WHERE up.Status = N'Growing'
-        ORDER BY up.CreatedAt DESC, up.UserPlantId DESC;";
+    SELECT up.UserPlantId,
+           COALESCE(NULLIF(up.Nickname, N''), pt.CommonName) AS DisplayName,
+           pt.CommonName, pt.Category, up.Quantity, up.Location,
+           up.PlantingDate, up.ExpectedHarvestDate,
+           DATEADD(DAY, up.WaterEveryDays, up.LastWateredDate) AS NextWaterDate,
+           up.IsHealthy,
+           up.PlantTypeId
+    FROM dbo.UserPlants AS up
+    JOIN dbo.PlantTypes AS pt ON pt.PlantTypeId = up.PlantTypeId
+    WHERE up.Status = N'Growing'
+    ORDER BY up.CreatedAt DESC, up.UserPlantId DESC;";
 
         var rows = new List<UserPlantRow>();
 
@@ -179,14 +181,13 @@ WHERE PlantTypeId = @typeId;";
         while (await reader.ReadAsync())
         {
             rows.Add(new UserPlantRow(
-            reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
-            reader.GetInt32(4), reader.GetString(5),
-            reader.GetDateTime(6), reader.GetDateTime(7), reader.GetDateTime(8),
-            reader.GetBoolean(9)));
+                reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                reader.GetInt32(4), reader.GetString(5),
+                reader.GetDateTime(6), reader.GetDateTime(7), reader.GetDateTime(8),
+                reader.GetBoolean(9),
+                reader.GetInt32(10)));
         }
-        
         return rows;
-        
     }
 
     // Stops characters such as % and _ in the search box from acting as wildcards

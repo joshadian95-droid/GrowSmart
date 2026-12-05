@@ -34,9 +34,9 @@ public class PlantTile : TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             SizeMode = PictureBoxSizeMode.Zoom,
-            Image = PlantImageService.MakeInitialImage(plant.CommonName)
+            
         };
-
+        _picture.Image = PlantImageService.MakeInitialImage(plant.CommonName);
         // "label1": the plant's name
         var name = new Label
         {

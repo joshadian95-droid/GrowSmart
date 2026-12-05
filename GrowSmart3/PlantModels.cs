@@ -12,10 +12,10 @@ public record PlantTypeItem(int PlantTypeId, string CommonName, string Category,
 }
 
 // One plant the user added (one card in My Plants)
-public record UserPlantRow(int UserPlantId, string DisplayName, string CommonName, string Category,
-                           int Quantity, string Location, DateTime PlantingDate,
-                           DateTime ExpectedHarvestDate, DateTime NextWaterDate, bool isHealthy = true);
-
+public record UserPlantRow(
+    int UserPlantId, string DisplayName, string CommonName, string Category,
+    int Quantity, string Location, DateTime PlantingDate, DateTime ExpectedHarvestDate,
+    DateTime NextWaterDate, bool IsHealthy = true, int PlantTypeId = 0);
 public static class PlantLabels
 {
     // Turns the database category into the wording used in the Figma design ("Type: Herbal")

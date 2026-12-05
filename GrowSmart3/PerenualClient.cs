@@ -36,9 +36,10 @@ internal static class PerenualClient
             using var response = await Http.GetAsync(
                 $"species-list?key={Uri.EscapeDataString(Secrets.PerenualKey)}&q={Uri.EscapeDataString(commonName)}");
 
-            if (response.StatusCode is HttpStatusCode.TooManyRequests
-                                    or HttpStatusCode.Unauthorized
-                                    or HttpStatusCode.Forbidden)
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+                return new ImageLookup(null, null);   // this plant isn't on the plan: no picture, keep going
+
+            if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Unauthorized)
             {
                 Disabled = true;
                 DisabledReason = response.StatusCode == HttpStatusCode.TooManyRequests
@@ -60,7 +61,10 @@ internal static class PerenualClient
                 string? url = GetImageUrl(item);
                 if (url == null) continue;
 
-                if (string.Equals(GetString(item, "common_name"), commonName, StringComparison.OrdinalIgnoreCase))
+                string? name = GetString(item, "common_name");
+                if (name != null && (string.Equals(name, commonName, StringComparison.OrdinalIgnoreCase)
+                                  || name.Contains(commonName, StringComparison.OrdinalIgnoreCase)
+                                  || commonName.Contains(name, StringComparison.OrdinalIgnoreCase)))
                     return new ImageLookup(url, null);
 
                 closest ??= url;

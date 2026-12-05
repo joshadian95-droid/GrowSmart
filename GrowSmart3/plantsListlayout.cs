@@ -16,13 +16,14 @@ namespace GrowSmart3
         {
             InitializeComponent();
             picturePlant.SizeMode = PictureBoxSizeMode.Zoom;
+            Disposed += (s, e) => picturePlant.Image?.Dispose();
         }
 
         public void SetPlant(UserPlantRow row)
         {
             string commonName = CleanName(row.DisplayName);
             UserPlantId = row.UserPlantId;               // check names in PlantModels.cs
-
+            _ = PlantPictures.ApplyAsync(picturePlant, row);
             plantName.Text = commonName;
             plantingMode.Text = row.Location;            // "Pot" or "Plot 1"
             plantCategory.Text = string.IsNullOrWhiteSpace(row.Category) ? "" : char.ToUpper(row.Category[0]) + row.Category[1..];
@@ -30,8 +31,7 @@ namespace GrowSmart3
             int days = (row.NextWaterDate.Date - DateTime.Today).Days;
             waterDay.Text = days <= 0 ? "today" : days == 1 ? "1 day" : $"{days} days";
 
-            picturePlant.Image?.Dispose();
-            picturePlant.Image = MakeInitialImage(commonName);
+            _ = LoadPictureAsync(row);
         }
 
         private Image MakeInitialImage(string name)
@@ -72,6 +72,22 @@ namespace GrowSmart3
 
             string result = kept.Length > 0 ? string.Join(' ', kept) : text.Trim();
             return result.Trim();
+        }
+        private async Task LoadPictureAsync(UserPlantRow row)
+        {
+            picturePlant.SizeMode = PictureBoxSizeMode.Zoom;
+            picturePlant.Image?.Dispose();
+            picturePlant.Image = PlantImageService.MakeInitialImage(row.DisplayName);
+
+            if (row.PlantTypeId <= 0) return;
+
+            var img = await PlantImageService.GetImageAsync(row.PlantTypeId, row.CommonName);
+            if (img == null) return;
+            if (IsDisposed) { img.Dispose(); return; }
+
+            var old = picturePlant.Image;
+            picturePlant.Image = img;
+            old?.Dispose();
         }
         private void label4_Click(object sender, EventArgs e)
         {

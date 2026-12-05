@@ -1,7 +1,7 @@
-namespace GrowSmart3;   // change to match the namespace at the top of your Form2.cs
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
-// Gets a plant's picture: from this computer if it was saved before, otherwise from Perenual.
-// Returns null when there is no picture, and the caller then keeps the initial letter.
+namespace GrowSmart3;
+
 internal static class PlantImageService
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);          // one Perenual request at a time
@@ -10,12 +10,21 @@ internal static class PlantImageService
     private static readonly string CacheFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GrowSmart", "plant-images");
 
-    public static async Task<Image?> GetImageAsync(PlantTypeItem plant)
+    // plant types already known to have no picture during this run
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte> NoPicture = new();
+
+    // old signature still works
+    public static Task<Image?> GetImageAsync(PlantTypeItem plant)
+        => GetImageAsync(plant.PlantTypeId, plant.CommonName);
+
+    public static async Task<Image?> GetImageAsync(int plantTypeId, string commonName)
     {
+        if (NoPicture.ContainsKey(plantTypeId)) return null;
+
         try
         {
             Directory.CreateDirectory(CacheFolder);
-            string file = Path.Combine(CacheFolder, plant.PlantTypeId + ".img");
+            string file = Path.Combine(CacheFolder, plantTypeId + ".img");
 
             // 1. Already saved on this computer
             if (File.Exists(file))
@@ -28,19 +37,34 @@ internal static class PlantImageService
                     return FromBytes(await File.ReadAllBytesAsync(file));
 
                 // 2. Did we already ask Perenual about this plant?
-                var (alreadyChecked, url) = await UserPlantRepository.GetImageCacheAsync(plant.PlantTypeId);
-
+                var (alreadyChecked, url) = await UserPlantRepository.GetImageCacheAsync(plantTypeId);
+                
                 if (!alreadyChecked)
                 {
-                    var found = await PerenualClient.FindImageAsync(plant.CommonName);
-                    if (found.Error != null) return null;      // could not ask: try again another time
+                    // "African Basil (Clove Basil)" -> "African Basil" searches better
+                    string search = System.Text.RegularExpressions.Regex
+                        .Replace(commonName, @"\s*\(.*?\)", "").Trim();
+
+                    var found = await PerenualClient.FindImageAsync(search);
+                    if (found.Error == null && found.Url == null && search.Contains(' '))
+                    {
+                        // "African Basil" -> "Basil", "Autumn Gold Swamp Sunflower" -> "Sunflower"
+                        await Task.Delay(300);
+                        found = await PerenualClient.FindImageAsync(search[(search.LastIndexOf(' ') + 1)..]);
+                    }
+
+                    if (found.Error != null)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Perenual: {commonName}: {found.Error}");
+                        return null;                            // could not ask: try again another time
+                    }
 
                     url = found.Url;
-                    await UserPlantRepository.SaveImageCacheAsync(plant.PlantTypeId, url);
+                    await UserPlantRepository.SaveImageCacheAsync(plantTypeId, url);
                     await Task.Delay(300);                      // small pause between requests
                 }
 
-                if (url == null) return null;                   // no picture: show the initial
+                if (url == null) { NoPicture[plantTypeId] = 0; return null; }   // no picture: show the initial
 
                 // 3. Download it and keep a copy on this computer
                 byte[] bytes = await Http.GetByteArrayAsync(url);
@@ -53,8 +77,9 @@ internal static class PlantImageService
                 Gate.Release();
             }
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"PlantImageService: {commonName}: {ex.Message}");
             return null;
         }
     }
