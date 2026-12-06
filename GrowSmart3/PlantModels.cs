@@ -10,7 +10,7 @@ public record PlantTypeItem(int PlantTypeId, string CommonName, string Category,
     public override string ToString() =>
         $"{CommonName}  -  {PlantLabels.Category(Category)}  -  {DaysMin}-{DaysMax} days";
 }
-
+public record HarvestRecord(int HarvestLogId, int PlantTypeId, string PlantName, int Quantity, DateTime HarvestDate);
 // One plant the user added (one card in My Plants)
 public record UserPlantRow(
     int UserPlantId, string DisplayName, string CommonName, string Category,

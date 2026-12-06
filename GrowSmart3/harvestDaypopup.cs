@@ -11,6 +11,8 @@ namespace GrowSmart3
 {
     public partial class harvestDaypopup : UserControl
     {
+        public event Action<UserPlantRow>? ReadyRequested;
+        public event Action<int>? TileDismissed;   // user plant id
         public harvestDaypopup()
         {
             InitializeComponent();
@@ -31,9 +33,27 @@ namespace GrowSmart3
             {
                 var tile = new harvestPlantstile();
                 tile.SetPlant(row);
+                tile.ReadyClicked += r => ReadyRequested?.Invoke(r);
                 plantsHarvestlist.Controls.Add(tile);
+                tile.NotYetClicked += t =>
+                {
+                    int id = t.Row!.UserPlantId;
+                    RemoveTile(id);
+                    TileDismissed?.Invoke(id);
+                };
+
             }
             plantsHarvestlist.ResumeLayout();
+        }
+        public void RemoveTile(int userPlantId)
+        {
+            var tile = plantsHarvestlist.Controls.OfType<harvestPlantstile>()
+                   .FirstOrDefault(t => t.Row?.UserPlantId == userPlantId);
+            if (tile == null) return;
+
+            plantsHarvestlist.Controls.Remove(tile);
+            tile.Dispose();
+
         }
     }
 }

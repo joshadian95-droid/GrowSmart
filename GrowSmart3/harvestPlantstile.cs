@@ -11,15 +11,22 @@ namespace GrowSmart3
 {
     public partial class harvestPlantstile : UserControl
     {
+        public UserPlantRow? Row { get; private set; }
+        public event Action<UserPlantRow>? ReadyClicked;
+        public event Action<UserPlantRow>? ReadyRequested;
+        public event Action<harvestPlantstile>? NotYetClicked;
         public harvestPlantstile()
         {
             InitializeComponent();
             plantName.AutoEllipsis = true;
             plantLocation.AutoEllipsis = true;
             Disposed += (s, e) => pictureBox1.Image?.Dispose();
+            btnReady.Click += (s, e) => { if (Row != null) ReadyClicked?.Invoke(Row); };
+            btnNotyet.Click += (s, e) => NotYetClicked?.Invoke(this);
         }
         public void SetPlant(UserPlantRow row)
         {
+            Row = row;
             plantName.Text = CleanName(row.CommonName);
             plantLocation.Text = row.Location;
             _ = PlantPictures.ApplyAsync(pictureBox1, row);
@@ -39,5 +46,6 @@ namespace GrowSmart3
             string result = kept.Length > 0 ? string.Join(' ', kept) : text.Trim();
             return result.Trim();
         }
+
     }
 }
