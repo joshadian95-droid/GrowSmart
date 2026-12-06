@@ -31,6 +31,8 @@
             pictureBox1 = new PictureBox();
             plantName = new Label();
             plantLocation = new Label();
+            btnNotyet = new Button();
+            btnReady = new Button();
             ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
             SuspendLayout();
             // 
@@ -44,29 +46,53 @@
             // 
             // plantName
             // 
+            plantName.Font = new Font("Segoe UI", 9F);
             plantName.ForeColor = SystemColors.ButtonHighlight;
             plantName.Location = new Point(3, 108);
             plantName.Name = "plantName";
-            plantName.Size = new Size(131, 56);
+            plantName.Size = new Size(131, 47);
             plantName.TabIndex = 1;
             plantName.Text = "label1";
-            plantName.TextAlign = ContentAlignment.TopCenter;
+            plantName.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // plantLocation
             // 
+            plantLocation.Font = new Font("Segoe UI", 7F);
             plantLocation.ForeColor = SystemColors.ButtonHighlight;
-            plantLocation.Location = new Point(3, 164);
+            plantLocation.Location = new Point(3, 155);
             plantLocation.Name = "plantLocation";
-            plantLocation.Size = new Size(126, 43);
+            plantLocation.Size = new Size(126, 33);
             plantLocation.TabIndex = 2;
             plantLocation.Text = "label2";
             plantLocation.TextAlign = ContentAlignment.TopCenter;
+            // 
+            // btnNotyet
+            // 
+            btnNotyet.Font = new Font("Segoe UI", 6F);
+            btnNotyet.Location = new Point(3, 191);
+            btnNotyet.Name = "btnNotyet";
+            btnNotyet.Size = new Size(46, 29);
+            btnNotyet.TabIndex = 3;
+            btnNotyet.Text = "Not yet";
+            btnNotyet.UseVisualStyleBackColor = true;
+            // 
+            // btnReady
+            // 
+            btnReady.Font = new Font("Segoe UI", 6F);
+            btnReady.Location = new Point(83, 191);
+            btnReady.Name = "btnReady";
+            btnReady.Size = new Size(46, 29);
+            btnReady.TabIndex = 4;
+            btnReady.Text = "Ready";
+            btnReady.UseVisualStyleBackColor = true;
             // 
             // harvestPlantstile
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(17, 130, 55);
+            Controls.Add(btnReady);
+            Controls.Add(btnNotyet);
             Controls.Add(plantLocation);
             Controls.Add(plantName);
             Controls.Add(pictureBox1);
@@ -81,5 +107,7 @@
         private PictureBox pictureBox1;
         private Label plantName;
         private Label plantLocation;
+        private Button btnNotyet;
+        private Button btnReady;
     }
 }

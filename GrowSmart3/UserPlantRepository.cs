@@ -10,8 +10,11 @@ public record PlantPage(List<PlantTypeItem> Items, int Total);
 
 // This file REPLACES the earlier UserPlantRepository.cs. It keeps the old methods and adds three new ones.
 public static class UserPlantRepository
+
 {
     public static event Action<List<UserPlantRow>>? PlantsLoaded;
+    public static event Action? HarvestsChanged;
+    
     public static event Action? PlantsChanged;
     public static event Action<int, bool>? HealthChanged;   // plant id, isHealthy
     // ---------- Used by the plant browser (new) ----------
@@ -276,9 +279,48 @@ WHERE PlantTypeId = @typeId;";
         await cmd.ExecuteNonQueryAsync();
         HealthChanged?.Invoke(userPlantId, isHealthy);
     }
+    public static async Task AddHarvestAsync(UserPlantRow row, int quantity)
+    {
+        const string sql = @"
+INSERT INTO dbo.HarvestLogs (UserPlantId, PlantTypeId, PlantName, Quantity, HarvestDate)
+VALUES (@userPlantId, @typeId, @name, @qty, @date);";
+
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@userPlantId", SqlDbType.Int).Value = row.UserPlantId;
+        cmd.Parameters.Add("@typeId", SqlDbType.Int).Value = row.PlantTypeId;
+        cmd.Parameters.Add("@name", SqlDbType.NVarChar, 150).Value = row.DisplayName;
+        cmd.Parameters.Add("@qty", SqlDbType.Int).Value = quantity;
+        cmd.Parameters.Add("@date", SqlDbType.Date).Value = DateTime.Today;
+        await cmd.ExecuteNonQueryAsync();
+
+        HarvestsChanged?.Invoke();
+        await ReloadAsync();          // the plant leaves the Growing lists on every screen
+    }
+
+    public static async Task<List<HarvestRecord>> GetHarvestsAsync()
+    {
+        const string sql = @"
+    SELECT TOP 200 HarvestLogId, PlantTypeId, PlantName, Quantity, HarvestDate
+    FROM dbo.HarvestLogs
+    ORDER BY HarvestDate DESC, HarvestLogId DESC;";
+
+        var list = new List<HarvestRecord>();
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, conn);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            list.Add(new HarvestRecord(reader.GetInt32(0), reader.GetInt32(1), reader.GetString(2),
+                                       reader.GetInt32(3), reader.GetDateTime(4)));
+        return list;
+    }
     public static async Task ReloadAsync()
     {
         var rows = await GetGrowingAsync();
         PlantsLoaded?.Invoke(rows);
     }
+
 }

@@ -53,10 +53,27 @@ namespace GrowSmart3
 
             KeyDown += (s, e) =>
             {
-                if (e.KeyCode == Keys.Escape) {HideHarvestPopup(); }
+                if (e.KeyCode == Keys.Escape) {HideHarvestPopup(); 
+                    
+                }
+            };
+            _ready.Confirmed += async (r, qty) =>
+            {
+                _ready.Visible = false;
+                _harvestPopup?.RemoveTile(r.UserPlantId);
+                try
+                {
+                    await UserPlantRepository.AddHarvestAsync(r, qty);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, ex.Message, "Could not save the harvest");
+                }
             };
             plantNotification.Click += (s, e) => ToggleNotifications();
-     
+            Click += (s, e) => { if (_addPlantsView != null) _addPlantsView.Visible = false; };
+            flpMyplants.Click += (s, e) => { if (_addPlantsView != null) _addPlantsView.Visible = false; };
+
         }
         private bool _reloading;
         private readonly Dictionary<Button, Func<Control>> _sectionFactories = new();
@@ -81,6 +98,8 @@ namespace GrowSmart3
         private allNotification? _allNotification;
         private List<UserPlantRow> _lastRows = new();
         private harvestDaypopup? _harvestPopup;
+        private readonly readyToharvest _ready = new() { Visible = false };
+        private bool _readyAdded;
         private List<UserPlantRow> HarvestToday() => _rows.Where(r => r.ExpectedHarvestDate.Date == DateTime.Today).ToList();
         private static Bitmap SetOpacity(Image image, float opacity)
         {
@@ -370,6 +389,12 @@ namespace GrowSmart3
                 _harvestPopup = new harvestDaypopup { Visible = false };
                 _harvestPopup.Click += (s, e) => HideHarvestPopup();
                 Controls.Add(_harvestPopup);
+                _harvestPopup.ReadyRequested += ShowReadyToHarvest;
+                _harvestPopup.TileDismissed += id =>
+                {
+                    if (_ready.Row?.UserPlantId == id)   // only close it if it is showing this plant
+                        _ready.Visible = false;
+                };
             }
 
             _harvestPopup.SetDay(plants);
@@ -388,7 +413,9 @@ namespace GrowSmart3
         {
             _sectionFactories[btnDashboard] = () => dashBoardPanel;      // Panel, already on the form
             _sectionFactories[btnMyplants] = () => new myPlantssection(); // UserControl, created on demand
-
+            _sectionFactories[btnDashboard] = () => dashBoardPanel;
+            _sectionFactories[btnMyplants] = () => new myPlantssection();
+            _sectionFactories[btnHarvestlog] = () => new harvestLogs();
             foreach (var btn in _sectionFactories.Keys)
                 btn.Click += NavButton_Click;
 
@@ -404,11 +431,10 @@ namespace GrowSmart3
             {
                 section = _sectionFactories[btn]();
 
-                // only the user controls need adding; the panel is already on the form
                 if (!ReferenceEquals(section, dashBoardPanel))
                 {
-                    section.Dock = dashBoardPanel.Dock;          // copy how the panel is placed
-                    section.Bounds = dashBoardPanel.Bounds;      // same area as the panel
+                    section.Dock = dashBoardPanel.Dock;
+                    section.Bounds = dashBoardPanel.Bounds;
                     section.Anchor = dashBoardPanel.Anchor;
                     section.Visible = false;
                     dashBoardPanel.Parent!.Controls.Add(section);
@@ -418,8 +444,10 @@ namespace GrowSmart3
 
             ShowSection(section, btn);
 
+            if (section is harvestLogs logs) await logs.LoadAsync();   // <- here
+
             if (ReferenceEquals(section, dashBoardPanel))
-                await LoadMyPlantsAsync();   // refresh the dashboard lists
+                await LoadMyPlantsAsync();
         }
         private void ShowWaterNotifications(List<UserPlantRow> rows)
         {
@@ -530,6 +558,27 @@ namespace GrowSmart3
             _allNotification.Location = p;
             _allNotification.Visible = true;
             _allNotification.BringToFront();
+        }
+        private void ShowReadyToHarvest(UserPlantRow row)
+        {
+            
+            if (!_readyAdded)
+            {
+                _ready.Confirmed += (r, qty) =>
+                {
+                    _ready.Visible = false;
+                    _harvestPopup?.RemoveTile(r.UserPlantId);   // harvested, so the tile goes away
+                                                                // TODO: save qty to the database here
+                };
+                Controls.Add(_ready);
+                _readyAdded = true;
+            }
+
+            _ready.SetPlant(row);
+            _ready.Location = new Point((ClientSize.Width - _ready.Width) / 1 - 140,
+                                        (ClientSize.Height - _ready.Height) / 2 - 40);
+            _ready.Visible = true;
+            _ready.BringToFront();
         }
     }
 }
