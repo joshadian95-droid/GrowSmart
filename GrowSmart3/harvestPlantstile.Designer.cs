@@ -90,7 +90,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(17, 130, 55);
+            BackColor = Color.FromArgb(15, 61, 36);
             Controls.Add(btnReady);
             Controls.Add(btnNotyet);
             Controls.Add(plantLocation);

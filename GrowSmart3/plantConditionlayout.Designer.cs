@@ -37,6 +37,7 @@
             // plantName
             // 
             plantName.Font = new Font("Segoe UI", 7F);
+            plantName.ForeColor = Color.White;
             plantName.Location = new Point(3, 7);
             plantName.Name = "plantName";
             plantName.Size = new Size(97, 44);
@@ -47,9 +48,11 @@
             // 
             // lblRotting
             // 
+            lblRotting.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblRotting.AutoSize = true;
             lblRotting.Font = new Font("Segoe UI", 7F);
-            lblRotting.Location = new Point(160, 22);
+            lblRotting.ForeColor = Color.White;
+            lblRotting.Location = new Point(160, 19);
             lblRotting.Name = "lblRotting";
             lblRotting.Size = new Size(46, 15);
             lblRotting.TabIndex = 2;
@@ -57,9 +60,11 @@
             // 
             // lblHealthy
             // 
+            lblHealthy.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblHealthy.AutoSize = true;
             lblHealthy.Font = new Font("Segoe UI", 7F);
-            lblHealthy.Location = new Point(106, 21);
+            lblHealthy.ForeColor = Color.White;
+            lblHealthy.Location = new Point(106, 19);
             lblHealthy.Name = "lblHealthy";
             lblHealthy.Size = new Size(48, 15);
             lblHealthy.TabIndex = 3;
@@ -78,7 +83,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = SystemColors.ActiveCaption;
+            BackColor = Color.FromArgb(15, 61, 36);
             Controls.Add(statusPill);
             Controls.Add(lblHealthy);
             Controls.Add(lblRotting);

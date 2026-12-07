@@ -12,11 +12,16 @@ namespace GrowSmart3
     public partial class plantsInfo : UserControl
     {
         public int UserPlantId { get; private set; }
+        public event Action? AlbumRequested;
+        private readonly HashSet<Control> _albumControls = new();
+        public bool IsAlbumControl(Control c) => _albumControls.Contains(c);
+
         public plantsInfo()
         {
             InitializeComponent();
             MinimumSize = MaximumSize = Size;          // keep the designed size
             plantPicture.SizeMode = PictureBoxSizeMode.Zoom;
+            WireAlbum();
             Disposed += (s, e) => plantPicture.Image?.Dispose();
         }
         public void SetPlant(UserPlantRow row)
@@ -67,6 +72,20 @@ namespace GrowSmart3
             var old = box.Image;
             box.Image = img;
             old?.Dispose();
+        }
+        private void WireAlbum()
+        {
+            _albumControls.Add(plantAlbum);                       // the icon
+
+            foreach (var l in ControlTree.All(this).OfType<Label>()
+                     .Where(l => l.Text.Trim().Equals("Album", StringComparison.OrdinalIgnoreCase)))
+                _albumControls.Add(l);                            // the "Album" text next to it
+
+            foreach (var c in _albumControls)
+            {
+                c.Cursor = Cursors.Hand;
+                c.Click += (s, e) => AlbumRequested?.Invoke();
+            }
         }
     }
 }

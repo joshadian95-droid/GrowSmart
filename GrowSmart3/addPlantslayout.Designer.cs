@@ -37,53 +37,53 @@
             // 
             // picPlant
             // 
-            picPlant.Location = new Point(46, 10);
-            picPlant.Margin = new Padding(3, 2, 3, 2);
+            picPlant.Location = new Point(53, 13);
             picPlant.Name = "picPlant";
-            picPlant.Size = new Size(88, 92);
+            picPlant.Size = new Size(101, 123);
             picPlant.TabIndex = 0;
             picPlant.TabStop = false;
             // 
             // lblName
             // 
             lblName.AutoSize = true;
-            lblName.Location = new Point(67, 104);
+            lblName.Location = new Point(77, 139);
             lblName.Name = "lblName";
-            lblName.Size = new Size(38, 15);
+            lblName.Size = new Size(50, 20);
             lblName.TabIndex = 1;
             lblName.Text = "label1";
             // 
             // lblCategory
             // 
             lblCategory.AutoSize = true;
-            lblCategory.Location = new Point(67, 130);
+            lblCategory.Location = new Point(77, 173);
             lblCategory.Name = "lblCategory";
-            lblCategory.Size = new Size(38, 15);
+            lblCategory.Size = new Size(50, 20);
             lblCategory.TabIndex = 2;
             lblCategory.Text = "label2";
             // 
             // btnAdd
             // 
-            btnAdd.Location = new Point(48, 157);
-            btnAdd.Margin = new Padding(3, 2, 3, 2);
+            btnAdd.BackColor = Color.FromArgb(5, 61, 36);
+            btnAdd.ForeColor = SystemColors.ButtonHighlight;
+            btnAdd.Location = new Point(55, 209);
             btnAdd.Name = "btnAdd";
-            btnAdd.Size = new Size(78, 20);
+            btnAdd.Size = new Size(89, 27);
             btnAdd.TabIndex = 3;
-            btnAdd.Text = "button1";
-            btnAdd.UseVisualStyleBackColor = true;
+            btnAdd.Text = "Add";
+            btnAdd.UseVisualStyleBackColor = false;
             // 
             // addPlantslayout
             // 
-            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = SystemColors.ActiveCaption;
+            BackColor = Color.FromArgb(232, 245, 233);
+            BorderStyle = BorderStyle.FixedSingle;
             Controls.Add(btnAdd);
             Controls.Add(lblCategory);
             Controls.Add(lblName);
             Controls.Add(picPlant);
-            Margin = new Padding(3, 2, 3, 2);
             Name = "addPlantslayout";
-            Size = new Size(181, 189);
+            Size = new Size(205, 250);
             ((System.ComponentModel.ISupportInitialize)picPlant).EndInit();
             ResumeLayout(false);
             PerformLayout();

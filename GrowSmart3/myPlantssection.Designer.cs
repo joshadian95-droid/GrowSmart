@@ -29,9 +29,9 @@
         private void InitializeComponent()
         {
             panel1 = new Panel();
-            flpPlantslist = new FlowLayoutPanel();
-            lbPlantscategory = new Label();
             btnPlantcategories = new Button();
+            lbPlantscategory = new Label();
+            flpPlantslist = new FlowLayoutPanel();
             panel1.SuspendLayout();
             SuspendLayout();
             // 
@@ -46,12 +46,15 @@
             panel1.Size = new Size(401, 456);
             panel1.TabIndex = 0;
             // 
-            // flpPlantslist
+            // btnPlantcategories
             // 
-            flpPlantslist.Location = new Point(24, 76);
-            flpPlantslist.Name = "flpPlantslist";
-            flpPlantslist.Size = new Size(352, 364);
-            flpPlantslist.TabIndex = 0;
+            btnPlantcategories.Font = new Font("Segoe UI", 7F);
+            btnPlantcategories.Location = new Point(282, 22);
+            btnPlantcategories.Name = "btnPlantcategories";
+            btnPlantcategories.Size = new Size(77, 33);
+            btnPlantcategories.TabIndex = 2;
+            btnPlantcategories.Text = "Categories";
+            btnPlantcategories.UseVisualStyleBackColor = true;
             // 
             // lbPlantscategory
             // 
@@ -63,22 +66,22 @@
             lbPlantscategory.TabIndex = 1;
             lbPlantscategory.Text = "All Plants";
             // 
-            // btnPlantcategories
+            // flpPlantslist
             // 
-            btnPlantcategories.Font = new Font("Segoe UI", 7F);
-            btnPlantcategories.Location = new Point(282, 22);
-            btnPlantcategories.Name = "btnPlantcategories";
-            btnPlantcategories.Size = new Size(77, 33);
-            btnPlantcategories.TabIndex = 2;
-            btnPlantcategories.Text = "Categories";
-            btnPlantcategories.UseVisualStyleBackColor = true;
+            flpPlantslist.Location = new Point(24, 76);
+            flpPlantslist.Name = "flpPlantslist";
+            flpPlantslist.Size = new Size(352, 364);
+            flpPlantslist.TabIndex = 0;
             // 
             // myPlantssection
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = SystemColors.ActiveCaption;
+            BackgroundImage = Properties.Resources._17977aaa_690c_4bd9_a8cc_d579f9fa3330;
+            BackgroundImageLayout = ImageLayout.Stretch;
             Controls.Add(panel1);
+            DoubleBuffered = true;
             Name = "myPlantssection";
             Size = new Size(744, 600);
             panel1.ResumeLayout(false);

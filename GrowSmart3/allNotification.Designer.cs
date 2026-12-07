@@ -43,9 +43,9 @@
             // 
             // flpAllnotification
             // 
-            flpAllnotification.Location = new Point(12, 43);
+            flpAllnotification.Location = new Point(0, 43);
             flpAllnotification.Name = "flpAllnotification";
-            flpAllnotification.Size = new Size(262, 100);
+            flpAllnotification.Size = new Size(274, 100);
             flpAllnotification.TabIndex = 1;
             // 
             // allNotification

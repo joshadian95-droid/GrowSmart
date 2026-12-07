@@ -8,6 +8,8 @@ using System.Text;
 using System.Windows.Forms;
 using static System.Collections.Specialized.BitVector32;
 using static System.ComponentModel.Design.ObjectSelectorEditor;
+using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace GrowSmart3
 
@@ -38,9 +40,12 @@ namespace GrowSmart3
             flpHarvestreminder.FlowDirection = FlowDirection.TopDown;
             flpHarvestreminder.WrapContents = false;
             flpHarvestreminder.AutoScroll = true;
+            DoubleBuffered = true;
+            EnableDoubleBuffer(dashBoardPanel, flpCondition, flpMyplants, flpHarvestreminder, calendarCell);
             UserPlantRepository.PlantsLoaded += OnPlantsLoaded;
             FormClosed += (s, e) => UserPlantRepository.PlantsLoaded -= OnPlantsLoaded;
             SetupNavigation();
+            SetupCalendar();
             UserPlantRepository.HealthChanged += (id, healthy) =>
             {
                 if (IsDisposed || !IsHandleCreated) return;
@@ -53,10 +58,15 @@ namespace GrowSmart3
 
             KeyDown += (s, e) =>
             {
-                if (e.KeyCode == Keys.Escape) {HideHarvestPopup(); 
-                    
-                }
+                KeyDown += (s, e) =>
+                {
+                    if (e.KeyCode != Keys.Escape) return;
+                    HideHarvestPopup();
+                    _plantsView?.Hide();
+                    _addPlantsView?.Hide();
+                };
             };
+            Click += (s, e) => { _addPlantsView?.Hide(); _plantsView?.Hide(); };
             _ready.Confirmed += async (r, qty) =>
             {
                 _ready.Visible = false;
@@ -70,18 +80,30 @@ namespace GrowSmart3
                     MessageBox.Show(this, ex.Message, "Could not save the harvest");
                 }
             };
+            Load += async (s, e) =>
+            {
+                await LoadMyPlantsAsync();
+                foreach (var b in _sectionFactories.Keys) GetSection(b);   // build sections while idle
+            };
             plantNotification.Click += (s, e) => ToggleNotifications();
             Click += (s, e) => { if (_addPlantsView != null) _addPlantsView.Visible = false; };
             flpMyplants.Click += (s, e) => { if (_addPlantsView != null) _addPlantsView.Visible = false; };
+            SetupScaling();
+            flpCondition.Resize += (s, e) => FitWidth(flpCondition);
+            flpMyplants.Resize += (s, e) => FitWidth(flpMyplants);
+            flpHarvestreminder.Resize += (s, e) => FitWidth(flpHarvestreminder);
+            Resize += (s, e) => PositionAddPlants();
 
         }
+        private DateTime _calMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+        private string? _rowsSignature;
         private bool _reloading;
         private readonly Dictionary<Button, Func<Control>> _sectionFactories = new();
         private readonly Dictionary<Button, Control> _sections = new();
         private Control? _currentSection;
         private List<UserPlantRow> _rows = new();
-        private static readonly Color NavNormal = Color.FromArgb(45, 69, 47);
-        private static readonly Color NavActive = Color.FromArgb(202, 219, 183);
+        private static readonly Color NavNormal = Color.FromArgb(247, 255, 243);
+        private static readonly Color NavActive = Color.FromArgb(46, 151, 49);
         private addPlantspopup? _addPlantsView;
         private plantsView? _plantsView;
         private Button? _currentButton;
@@ -91,6 +113,7 @@ namespace GrowSmart3
         private readonly HashSet<int> _usedSlots = new();     // vertical positions in use
         private const int MaxToasts = 3;                     // don't flood the screen
         private const int MaxMyPlants = 10;
+        private float _scale = 1f;
         private readonly Queue<UserPlantRow> _toastQueue = new();
         private int _activeToasts;
         private DateTime _notifiedDay = DateTime.Today;
@@ -100,7 +123,148 @@ namespace GrowSmart3
         private harvestDaypopup? _harvestPopup;
         private readonly readyToharvest _ready = new() { Visible = false };
         private bool _readyAdded;
+        private readonly Dictionary<Control, Rectangle> _origBounds = new();
+        private readonly Dictionary<Control, (Rectangle Bounds, Font Font)> _orig = new();
+        private Size _origSize;
+        private static string Signature(List<UserPlantRow> rows) => DateTime.Today.ToString("d") + "|" + string.Join("|", rows.Select(r => $"{r.UserPlantId},{r.DisplayName},{r.IsHealthy},{r.ExpectedHarvestDate:d},{r.NextWaterDate:d}"));
         private List<UserPlantRow> HarvestToday() => _rows.Where(r => r.ExpectedHarvestDate.Date == DateTime.Today).ToList();
+        private void SetupScaling()
+        {
+            _origSize = dashBoardPanel.ClientSize;
+            Capture(dashBoardPanel);
+            dashBoardPanel.Resize += (s, e) => ScaleDashboard();
+        }
+
+        private void Capture(Control parent)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                _orig[c] = (c.Bounds, c.Font);
+
+                // don't go inside these: their children are created at runtime or have a fixed design
+                if (c is FlowLayoutPanel or MonthCalendar or UserControl) continue;
+                Capture(c);
+            }
+        }
+        private void PositionAddPlants()
+        {
+            if (_addPlantsView is not { Visible: true }) return;
+
+            bool both = _plantsView is { Visible: true };
+            const int gap = 12;
+            int total = _addPlantsView.Width + (both ? gap + _plantsView!.Width : 0);
+
+            // center inside the content area (right of the nav bar), not the whole window
+            Rectangle area = dashBoardPanel.Parent == this
+                ? dashBoardPanel.Bounds
+                : RectangleToClient(dashBoardPanel.Parent!.RectangleToScreen(dashBoardPanel.Bounds));
+
+            int left = area.Left + (area.Width - total) / 2;
+            left = Math.Max(area.Left, left);   // never push it under the nav bar
+
+            _addPlantsView.Location = new Point(left,
+                Math.Max(area.Top, area.Top + (area.Height - _addPlantsView.Height) / 2));
+
+            if (both)
+                _plantsView!.Location = new Point(_addPlantsView.Right + gap,
+                    Math.Max(area.Top, area.Top + (area.Height - _plantsView.Height) / 2 - 100));
+        }
+        private void ScaleDashboard()
+        {
+            if (_origSize.Width == 0 || _origSize.Height == 0) return;
+
+            float fx = (float)dashBoardPanel.ClientSize.Width / _origSize.Width;
+            float fy = (float)dashBoardPanel.ClientSize.Height / _origSize.Height;
+            float f = Math.Min(fx, fy);                     // text scales by the smaller factor
+
+            if (Math.Abs(f - _scale) > 0.01f)
+            {
+                _scale = f;
+                RescaleCards();
+                _harvestPopup?.ApplyScale(_scale);
+                CenterPopups();
+                _allNotification?.ApplyScale(_scale);
+                PositionNotifications();
+                _ready.ApplyScale(_scale);
+                if (_ready.Row != null && _harvestPopup?.FindTile(_ready.Row.UserPlantId) is { } t) PositionReady(t);
+            }
+
+            dashBoardPanel.SuspendLayout();
+            foreach (var (c, o) in _orig)
+            {
+                var loc = new Point((int)(o.Bounds.X * fx), (int)(o.Bounds.Y * fy));
+
+                if (c is MonthCalendar || c is Label { AutoSize: true })
+                    c.Location = loc;                       // these size themselves
+                else
+                    c.Bounds = new Rectangle(loc,
+                        new Size((int)(o.Bounds.Width * fx), (int)(o.Bounds.Height * fy)));
+
+                if (c is Label or Button)
+                {
+                    float size = Math.Max(6f, o.Font.Size * f);
+                    if (Math.Abs(c.Font.Size - size) > 0.5f)
+                    {
+                        var old = c.Font;
+                        c.Font = new Font(o.Font.FontFamily, size, o.Font.Style);
+                        if (!ReferenceEquals(old, o.Font)) old.Dispose();   // only dispose fonts we made
+                    }
+                }
+            }
+            dashBoardPanel.ResumeLayout();
+            FitCalendarTiles();
+        }
+        
+        private void RescaleCards()
+        {
+            foreach (var flp in new[] { flpCondition, flpMyplants, flpHarvestreminder })
+            {
+                flp.SuspendLayout();
+                foreach (Control card in flp.Controls)
+                {
+                    CardScaler.Apply(card, _scale);
+                    if (card is plantConditionlayout cond) cond.RefreshPill();
+                }
+                flp.ResumeLayout(true);
+            }
+        }
+        private void PositionNotifications()
+        {
+            if (_allNotification is not { Visible: true }) return;
+
+            // bell's bottom-left in Form2 coordinates
+            Point p = PointToClient(plantNotification.Parent!.PointToScreen(
+                new Point(plantNotification.Left, plantNotification.Bottom + 4)));
+
+            // keep it inside the window
+            int x = Math.Clamp(p.X, 0, Math.Max(0, ClientSize.Width - _allNotification.Width));
+            int y = Math.Clamp(p.Y, 0, Math.Max(0, ClientSize.Height - _allNotification.Height));
+            _allNotification.Location = new Point(x, y);
+        }
+        private void FitWidth(FlowLayoutPanel flp)
+        {
+            // reserve room for the vertical scrollbar only when it is showing
+            int bar = flp.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0;
+            int inner = flp.ClientSize.Width - flp.Padding.Horizontal - bar;
+
+            flp.SuspendLayout();
+            foreach (Control c in flp.Controls)
+            {
+                int w = Math.Max(50, inner - c.Margin.Horizontal);
+                c.MinimumSize = Size.Empty;
+                c.MaximumSize = Size.Empty;
+                c.Width = w;
+                c.MinimumSize = c.MaximumSize = c.Size;   // keep the card locked at this width
+            }
+            flp.ResumeLayout(true);
+        }
+        private void CenterPopups()
+        {
+            if (_harvestPopup is { Visible: true })
+                _harvestPopup.Location = new Point(
+                    (ClientSize.Width - _harvestPopup.Width) / 2,
+                    (ClientSize.Height - _harvestPopup.Height) / 2);
+        }
         private static Bitmap SetOpacity(Image image, float opacity)
         {
             Bitmap bmp = new Bitmap(image.Width, image.Height);
@@ -114,17 +278,87 @@ namespace GrowSmart3
             }
             return bmp;
         }
+        private void SetupCalendar()
+        {
+            calendarCell.FlowDirection = FlowDirection.LeftToRight;
+            calendarCell.WrapContents = true;
+            calendarCell.AutoScroll = false;
+            calendarCell.Padding = Padding.Empty;
+            calendarCell.Resize += (s, e) => FitCalendarTiles();
 
+            btnNextmonth.Click += (s, e) => ShowCalendarMonth(_calMonth.AddMonths(1));
+            btnPreviousmonth.Click += (s, e) => ShowCalendarMonth(_calMonth.AddMonths(-1));
+
+            ShowCalendarMonth(_calMonth);
+        }
+        private void AlignWeekdayLabels()
+        {
+            Label[] days = { lblSun, lblMon, lblTue, lblWed, lblThu, lblFri, lblSat };   // your label names
+            int w = calendarCell.ClientSize.Width / 7;
+            for (int i = 0; i < 7; i++)
+            {
+                days[i].AutoSize = false;
+                days[i].TextAlign = ContentAlignment.MiddleCenter;
+                days[i].SetBounds(calendarCell.Left + i * w, days[i].Top, w, days[i].Height);
+            }
+        }
+        private void ShowCalendarMonth(DateTime month)
+        {
+            _calMonth = new DateTime(month.Year, month.Month, 1);
+            lblDate.Text = _calMonth.ToString("MMMM yyyy");
+
+            calendarCell.SuspendLayout();
+
+            if (calendarCell.Controls.Count != 42)
+            {
+                foreach (Control c in calendarCell.Controls.Cast<Control>().ToList())
+                {
+                    calendarCell.Controls.Remove(c);
+                    c.Dispose();
+                }
+                for (int i = 0; i < 42; i++)
+                {
+                    var tile = new plantDatetile { Margin = Padding.Empty };
+                    tile.DayClicked += d =>
+                        ShowHarvestPopup(_rows.Where(r => r.ExpectedHarvestDate.Date == d.Date).ToList());
+                    calendarCell.Controls.Add(tile);
+                }
+            }
+
+            DateTime start = _calMonth.AddDays(-(int)_calMonth.DayOfWeek);
+            for (int i = 0; i < 42; i++)
+            {
+                var tile = (plantDatetile)calendarCell.Controls[i];
+                DateTime date = start.AddDays(i);
+                tile.SetDay(date, date.Month == _calMonth.Month);
+                tile.SetPlants(_rows.Where(r => r.ExpectedHarvestDate.Date == date).ToList());
+            }
+
+            calendarCell.ResumeLayout(true);
+            FitCalendarTiles();
+        }
+
+        // 7 tiles per row, 6 rows: sizes come from the panel
+        private void FitCalendarTiles()
+        {
+            int w = calendarCell.ClientSize.Width / 7;
+            int h = calendarCell.ClientSize.Height / 5;
+            if (w < 8 || h < 8) return;
+
+            calendarCell.SuspendLayout();
+            foreach (Control t in calendarCell.Controls) t.Size = new Size(w, h);
+            calendarCell.ResumeLayout(true);
+            AlignWeekdayLabels();
+        }
         private void flowLayoutPanel2_Paint(object sender, PaintEventArgs e)
         {
 
         }
 
-        private async void ShowSection(Control section, Button active)
+        private async Task<bool> ShowSection(Control section, Button active)
         {
-            if (_animating || ReferenceEquals(_currentSection, section)) return;
+            if (_animating || ReferenceEquals(_currentSection, section)) return false;
 
-            // nav highlight right away
             foreach (var b in _sectionFactories.Keys)
                 b.BackColor = b == active ? NavActive : NavNormal;
 
@@ -133,55 +367,52 @@ namespace GrowSmart3
             _currentSection = section;
             _currentButton = active;
 
-            // first call (startup): no animation
             if (prev == null)
             {
                 section.Visible = true;
                 section.BringToFront();
-                return;
+                return true;
             }
 
-            // slide direction follows the button order: lower button = slide up, higher = slide down
             int dir = (prevButton != null && active.Top < prevButton.Top) ? -1 : 1;
             await SlideAsync(prev, section, dir);
+            return true;
         }
 
         private async Task SlideAsync(Control prev, Control next, int dir)
         {
             _animating = true;
-
-            Rectangle area = prev.Bounds;                 // the area both sections share
+            Rectangle area = prev.Bounds;
             DockStyle prevDock = prev.Dock, nextDock = next.Dock;
-            prev.Dock = next.Dock = DockStyle.None;       // docked controls can't be moved
-
-            next.Bounds = new Rectangle(area.X, area.Y + dir * area.Height, area.Width, area.Height);
-            next.Visible = true;
-            next.BringToFront();
-
-            const int duration = 250;                     // milliseconds
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < duration)
+            try
             {
-                double t = sw.ElapsedMilliseconds / (double)duration;
-                double eased = 1 - Math.Pow(1 - t, 3);    // fast start, slow finish
-                int offset = (int)(area.Height * eased);
+                prev.Dock = next.Dock = DockStyle.None;
+                next.Bounds = new Rectangle(area.X, area.Y + dir * area.Height, area.Width, area.Height);
+                next.Visible = true;
+                next.BringToFront();
 
-                next.Top = area.Y + dir * (area.Height - offset);
-                prev.Top = area.Y - dir * offset;
-
-                await Task.Delay(10);
+                const int duration = 250;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < duration)
+                {
+                    double t = sw.ElapsedMilliseconds / (double)duration;
+                    double eased = 1 - Math.Pow(1 - t, 3);
+                    int offset = (int)(area.Height * eased);
+                    next.Top = area.Y + dir * (area.Height - offset);
+                    prev.Top = area.Y - dir * offset;
+                    await Task.Delay(10);
+                }
             }
-
-            // finish: hide the old one and put both back exactly where they belong
-            prev.Visible = false;
-            prev.Bounds = area;
-            next.Bounds = area;
-            prev.Dock = prevDock;
-            next.Dock = nextDock;
-
-            _animating = false;
+            finally
+            {
+                prev.Visible = false;
+                prev.Bounds = area;
+                next.Bounds = area;
+                prev.Dock = prevDock;
+                next.Dock = nextDock;
+                _animating = false;
+            }
         }
-
         private void btnDashboard_Click(object sender, EventArgs e)
         {
             
@@ -205,77 +436,47 @@ namespace GrowSmart3
         {
             if (_addPlantsView == null)
             {
-                _addPlantsView = new addPlantspopup { };
-                _addPlantsView.Location = new Point(160, 20);
+                _addPlantsView = new addPlantspopup { Visible = false };
                 _addPlantsView.PlantSelected += ShowPlantsView;
-                this.Controls.Add(_addPlantsView);
+                Controls.Add(_addPlantsView);
             }
 
+            _plantsView?.Hide();            // start from the list alone
             _addPlantsView.Show();
-            _addPlantsView.BringToFront();   // this is what makes it visible
+            _addPlantsView.BringToFront();
+            PositionAddPlants();
         }
         private void ShowPlantsView(PlantTypeItem plant)
         {
-            int gap = 12;
-            int left = 20;
-            int top = 20;
-
             if (_plantsView == null)
             {
-                _plantsView = new plantsView { Location = new Point(160, 20) };
-                this.Controls.Add(_plantsView);
+                _plantsView = new plantsView { Visible = false };
+                _plantsView.PlantSaved += async () =>      // subscribed once, here
+                {
+                    _addPlantsView?.Hide();
+                    _plantsView.Hide();
+                    await LoadMyPlantsAsync();
+                };
+                Controls.Add(_plantsView);
             }
 
-            if (_addPlantsView != null && _addPlantsView.Visible)
-            {
-                left = _addPlantsView.Right + gap;   // directly to the right of the list
-                top = _addPlantsView.Top;            // same top edge as the list
-            }
-
-            _plantsView.Location = new Point(left, top);
-            _plantsView.SetPlant(plant);   // see below
-
+            _plantsView.SetPlant(plant);
             _plantsView.Show();
             _plantsView.BringToFront();
-
-            _plantsView.PlantSaved += async () =>
-            {
-                _addPlantsView.Hide();
-                _plantsView.Hide();
-                await AddNewestPlantRowAsync();
-            };
+            PositionAddPlants();            // re-centers the pair
         }
 
         private void flpMyplants_Paint(object sender, PaintEventArgs e)
         {
 
         }
-        private async Task AddNewestPlantRowAsync()
-        {
-            var rows = await UserPlantRepository.GetGrowingAsync();
-            if (rows.Count == 0) return;
-
-            var newest = rows[0];
-            if (flpMyplants.Controls.OfType<plantsListlayout>().Any(c => c.UserPlantId == newest.UserPlantId))
-                return;   // already shown
-
-            _plantsView.PlantSaved += async () =>
-            {
-                _plantsView.Hide();
-                await LoadMyPlantsAsync();
-            };
-
-            var item = new plantsListlayout();
-            item.SetPlant(newest);
-            flpMyplants.Controls.Add(item);
-            flpMyplants.Controls.SetChildIndex(item, 0);
-        }
+       
         private async Task LoadMyPlantsAsync()
         {
             try
             {
                 var rows = await UserPlantRepository.GetGrowingAsync();
-                ApplyRows(rows);
+                ApplyRows(rows);   // ApplyRows already rescales and fits widths
             }
             catch (Exception ex)
             {
@@ -304,16 +505,33 @@ namespace GrowSmart3
         {
 
             _rows = rows;
-            LoadConditionList(rows);
-            // ...the calendar and flpMyplants code that was after GetGrowingAsync...
-            LoadMyPlantsList(rows);
-            LoadHarvestReminders(rows);
+            string sig = Signature(rows);
+            bool changed = sig != _rowsSignature;
+            _rowsSignature = sig;
+
+            if (changed)
+            {
+                SetRedraw(dashBoardPanel, false);        // no repaints while rebuilding
+                try
+                {
+                    ShowCalendarMonth(_calMonth);
+                    LoadConditionList(rows);
+                    LoadMyPlantsList(rows);
+                    LoadHarvestReminders(rows);
+                    RescaleCards();
+                    FitWidth(flpCondition);
+                    FitWidth(flpMyplants);
+                    FitWidth(flpHarvestreminder);
+                }
+                finally { SetRedraw(dashBoardPanel, true); }
+            }
+
             if (_harvestShownDay != DateTime.Today)
             {
                 var today = HarvestToday();
                 if (today.Count > 0)
                 {
-                    _harvestShownDay = DateTime.Today;   // only mark it once something was shown
+                    _harvestShownDay = DateTime.Today;
                     ShowHarvestPopup(today);
                 }
             }
@@ -398,11 +616,9 @@ namespace GrowSmart3
             }
 
             _harvestPopup.SetDay(plants);
-            _harvestPopup.Location = new Point(
-                (ClientSize.Width - _harvestPopup.Width) / 2,
-                (ClientSize.Height - _harvestPopup.Height) / 2);
             _harvestPopup.Visible = true;
             _harvestPopup.BringToFront();
+            CenterPopups();
         }
 
         private void HideHarvestPopup()
@@ -421,33 +637,42 @@ namespace GrowSmart3
 
             // start on the dashboard
             _sections[btnDashboard] = dashBoardPanel;
-            ShowSection(dashBoardPanel, btnDashboard);
+            _ = ShowSection(dashBoardPanel, btnDashboard);
+        }
+        private Control GetSection(Button btn)
+        {
+            if (_sections.TryGetValue(btn, out var section)) return section;
+
+            section = _sectionFactories[btn]();
+            if (!ReferenceEquals(section, dashBoardPanel))
+            {
+                section.Dock = dashBoardPanel.Dock;
+                section.Bounds = dashBoardPanel.Bounds;
+                section.Anchor = dashBoardPanel.Anchor;
+                section.Visible = false;
+                EnableDoubleBuffer(section);
+                dashBoardPanel.Parent!.Controls.Add(section);
+                _ = section.Handle;          // create the window now, not mid-animation
+            }
+            _sections[btn] = section;
+            return section;
         }
         private async void NavButton_Click(object? sender, EventArgs e)
         {
             if (sender is not Button btn) return;
 
-            if (!_sections.TryGetValue(btn, out var section))
+            var section = GetSection(btn);
+            if (!await ShowSection(section, btn)) return;   // same section or busy: do nothing
+
+            try
             {
-                section = _sectionFactories[btn]();
-
-                if (!ReferenceEquals(section, dashBoardPanel))
-                {
-                    section.Dock = dashBoardPanel.Dock;
-                    section.Bounds = dashBoardPanel.Bounds;
-                    section.Anchor = dashBoardPanel.Anchor;
-                    section.Visible = false;
-                    dashBoardPanel.Parent!.Controls.Add(section);
-                }
-                _sections[btn] = section;
+                if (section is harvestLogs logs) await logs.LoadAsync();
+                else if (ReferenceEquals(section, dashBoardPanel)) await LoadMyPlantsAsync();
             }
-
-            ShowSection(section, btn);
-
-            if (section is harvestLogs logs) await logs.LoadAsync();   // <- here
-
-            if (ReferenceEquals(section, dashBoardPanel))
-                await LoadMyPlantsAsync();
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not load section");
+            }
         }
         private void ShowWaterNotifications(List<UserPlantRow> rows)
         {
@@ -554,10 +779,11 @@ namespace GrowSmart3
             _allNotification.SetReminders(_lastRows);
 
             // position just under the bell, in Form2 coordinates
-            Point p = PointToClient(plantNotification.Parent!.PointToScreen(new Point(plantNotification.Left, plantNotification.Bottom + 4)));
-            _allNotification.Location = p;
+            _allNotification.ApplyScale(_scale);          // right after the panel is created or before showing
+            _allNotification.SetReminders(_lastRows);
             _allNotification.Visible = true;
             _allNotification.BringToFront();
+            PositionNotifications();
         }
         private void ShowReadyToHarvest(UserPlantRow row)
         {
@@ -574,11 +800,56 @@ namespace GrowSmart3
                 _readyAdded = true;
             }
 
+            _ready.ApplyScale(_scale);
             _ready.SetPlant(row);
-            _ready.Location = new Point((ClientSize.Width - _ready.Width) / 1 - 140,
-                                        (ClientSize.Height - _ready.Height) / 2 - 40);
             _ready.Visible = true;
             _ready.BringToFront();
+
+            var tile = _harvestPopup?.FindTile(row.UserPlantId);
+            if (tile != null) PositionReady(tile);
+        }
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x02000000;   // WS_EX_COMPOSITED
+                return cp;
+            }
+        }
+
+        private static void EnableDoubleBuffer(params Control[] controls)
+        {
+            var prop = typeof(Control).GetProperty("DoubleBuffered",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            foreach (var c in controls) prop?.SetValue(c, true);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        private const int WM_SETREDRAW = 0x000B;
+
+        private static void SetRedraw(Control c, bool on)
+        {
+            SendMessage(c.Handle, WM_SETREDRAW, on ? (IntPtr)1 : IntPtr.Zero, IntPtr.Zero);
+            if (on) c.Invalidate(true);
+        }
+        private void PositionReady(Control tile)
+        {
+            if (_harvestPopup == null || !_ready.Visible) return;
+
+            // tile's position in Form2 coordinates
+            Point t = PointToClient(tile.Parent!.PointToScreen(tile.Location));
+
+            int x = t.X + tile.Width + 8;                  // right next to the tile
+            int y = t.Y;
+
+            // if it would run off the right edge, put it on the left of the tile instead
+            if (x + _ready.Width > ClientSize.Width)
+                x = Math.Max(0, t.X - _ready.Width - 8);
+
+            y = Math.Clamp(y, 0, Math.Max(0, ClientSize.Height - _ready.Height));
+            _ready.Location = new Point(x, y);
         }
     }
 }
