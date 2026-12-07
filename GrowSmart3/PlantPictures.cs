@@ -6,6 +6,7 @@ namespace GrowSmart3
 {
     internal class PlantPictures
     {
+
         public static Task ApplyAsync(PictureBox box, UserPlantRow row)
          => ApplyAsync(box, row.PlantTypeId, row.CommonName, row.DisplayName);
 

@@ -11,16 +11,35 @@ namespace GrowSmart3
 {
     public partial class popupNotiflayout : UserControl
     {
+        private int _padRight;   // message label to the card's right edge
+        private int _nameGap;    // space between name and message
+
         public popupNotiflayout()
         {
             InitializeComponent();
-            MinimumSize = MaximumSize = Size;        // keep the size you designed
+            _padRight = ClientSize.Width - lblMessage.Right;
+            _nameGap = lblMessage.Left - plantName.Right;
+
+            plantName.AutoSize = false;
             plantName.AutoEllipsis = true;
+            lblMessage.AutoSize = true;
+
+            Resize += (s, e) => LayoutParts();
+            LayoutParts();
+        }
+        private void LayoutParts()
+        {
+            lblMessage.Left = ClientSize.Width - _padRight - lblMessage.Width;
+            lblMessage.Top = (ClientSize.Height - lblMessage.Height) / 2;
+
+            plantName.Width = Math.Max(20, lblMessage.Left - _nameGap - plantName.Left);
+            plantName.Top = (ClientSize.Height - plantName.Height) / 2;
         }
         public void SetPlant(string name, string message)
         {
             plantName.Text = CleanName(name);
             lblMessage.Text = message;
+            LayoutParts();
         }
         private static string CleanName(string? name)
         {

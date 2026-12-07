@@ -45,6 +45,8 @@
             pictureBox4 = new PictureBox();
             harvestDate = new Label();
             label5 = new Label();
+            plantAlbum = new PictureBox();
+            label2 = new Label();
             ((System.ComponentModel.ISupportInitialize)plantPicture).BeginInit();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox2).BeginInit();
@@ -52,6 +54,7 @@
             ((System.ComponentModel.ISupportInitialize)pictureBox3).BeginInit();
             panel3.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox4).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)plantAlbum).BeginInit();
             SuspendLayout();
             // 
             // plantPicture
@@ -98,7 +101,7 @@
             panel1.Controls.Add(pictureBox2);
             panel1.Controls.Add(plantDate);
             panel1.Controls.Add(label1);
-            panel1.Location = new Point(21, 142);
+            panel1.Location = new Point(21, 158);
             panel1.Name = "panel1";
             panel1.Size = new Size(278, 45);
             panel1.TabIndex = 5;
@@ -138,7 +141,7 @@
             panel2.Controls.Add(pictureBox3);
             panel2.Controls.Add(waterDay);
             panel2.Controls.Add(label4);
-            panel2.Location = new Point(21, 206);
+            panel2.Location = new Point(21, 223);
             panel2.Name = "panel2";
             panel2.Size = new Size(278, 45);
             panel2.TabIndex = 6;
@@ -178,7 +181,7 @@
             panel3.Controls.Add(pictureBox4);
             panel3.Controls.Add(harvestDate);
             panel3.Controls.Add(label5);
-            panel3.Location = new Point(21, 271);
+            panel3.Location = new Point(21, 286);
             panel3.Name = "panel3";
             panel3.Size = new Size(278, 45);
             panel3.TabIndex = 7;
@@ -212,11 +215,32 @@
             label5.TabIndex = 0;
             label5.Text = "Harvest Date";
             // 
+            // plantAlbum
+            // 
+            plantAlbum.BackgroundImage = Properties.Resources.gallery;
+            plantAlbum.BackgroundImageLayout = ImageLayout.Stretch;
+            plantAlbum.Location = new Point(21, 115);
+            plantAlbum.Name = "plantAlbum";
+            plantAlbum.Size = new Size(34, 32);
+            plantAlbum.TabIndex = 8;
+            plantAlbum.TabStop = false;
+            // 
+            // label2
+            // 
+            label2.AutoSize = true;
+            label2.Location = new Point(59, 120);
+            label2.Name = "label2";
+            label2.Size = new Size(53, 20);
+            label2.TabIndex = 9;
+            label2.Text = "Album";
+            // 
             // plantsInfo
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(247, 255, 243);
+            Controls.Add(label2);
+            Controls.Add(plantAlbum);
             Controls.Add(panel3);
             Controls.Add(panel2);
             Controls.Add(panel1);
@@ -236,6 +260,7 @@
             panel3.ResumeLayout(false);
             panel3.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox4).EndInit();
+            ((System.ComponentModel.ISupportInitialize)plantAlbum).EndInit();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -258,5 +283,7 @@
         private PictureBox pictureBox4;
         private Label harvestDate;
         private Label label5;
+        private PictureBox plantAlbum;
+        private Label label2;
     }
 }

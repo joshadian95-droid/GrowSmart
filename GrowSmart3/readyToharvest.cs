@@ -22,6 +22,48 @@ namespace GrowSmart3
             btnConfirm.Click += (s, e) => Confirm();
 
         }
+        private readonly Dictionary<Control, (Rectangle Bounds, Font Font)> _orig = new();
+        private Size _origSize;
+        private void CaptureDesign()
+        {
+            _origSize = Size;
+            Capture(this);
+        }
+
+        private void Capture(Control parent)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                _orig[c] = (c.Bounds, c.Font);
+                Capture(c);
+            }
+        }
+
+        public void ApplyScale(float f)
+        {
+            if (_origSize.IsEmpty) return;
+
+            SuspendLayout();
+            Size = new Size((int)(_origSize.Width * f), (int)(_origSize.Height * f));
+            foreach (var (c, o) in _orig)
+            {
+                c.Bounds = new Rectangle(
+                    (int)(o.Bounds.X * f), (int)(o.Bounds.Y * f),
+                    (int)(o.Bounds.Width * f), (int)(o.Bounds.Height * f));
+
+                if (c is Label or Button)
+                {
+                    float size = Math.Max(6f, o.Font.Size * f);
+                    if (Math.Abs(c.Font.Size - size) > 0.3f)
+                    {
+                        var old = c.Font;
+                        c.Font = new Font(o.Font.FontFamily, size, o.Font.Style);
+                        if (!ReferenceEquals(old, o.Font)) old.Dispose();
+                    }
+                }
+            }
+            ResumeLayout(true);
+        }
         public void SetPlant(UserPlantRow row)
         {
             Row = row;

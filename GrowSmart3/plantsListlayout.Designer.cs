@@ -34,7 +34,9 @@
             plantingMode = new Label();
             label4 = new Label();
             waterDay = new Label();
+            pictureBox1 = new PictureBox();
             ((System.ComponentModel.ISupportInitialize)picturePlant).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
             SuspendLayout();
             // 
             // picturePlant
@@ -48,6 +50,7 @@
             // 
             // plantName
             // 
+            plantName.ForeColor = Color.White;
             plantName.Location = new Point(94, 6);
             plantName.Name = "plantName";
             plantName.Size = new Size(110, 48);
@@ -58,6 +61,7 @@
             // plantCategory
             // 
             plantCategory.AutoSize = true;
+            plantCategory.ForeColor = Color.White;
             plantCategory.Location = new Point(94, 55);
             plantCategory.Name = "plantCategory";
             plantCategory.Size = new Size(50, 20);
@@ -66,6 +70,8 @@
             // 
             // plantingMode
             // 
+            plantingMode.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            plantingMode.ForeColor = Color.White;
             plantingMode.Location = new Point(294, 40);
             plantingMode.Name = "plantingMode";
             plantingMode.Size = new Size(74, 48);
@@ -74,17 +80,22 @@
             // 
             // label4
             // 
-            label4.AutoSize = true;
+            label4.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
+            label4.ForeColor = Color.White;
+            label4.ImageAlign = ContentAlignment.MiddleLeft;
             label4.Location = new Point(210, 20);
             label4.Name = "label4";
             label4.Size = new Size(64, 20);
             label4.TabIndex = 5;
             label4.Text = "Water In";
+            label4.TextAlign = ContentAlignment.MiddleCenter;
             label4.Click += label4_Click;
             // 
             // waterDay
             // 
+            waterDay.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
             waterDay.AutoSize = true;
+            waterDay.ForeColor = Color.White;
             waterDay.Location = new Point(213, 55);
             waterDay.Name = "waterDay";
             waterDay.Size = new Size(50, 20);
@@ -92,11 +103,23 @@
             waterDay.Text = "label5";
             waterDay.Click += label5_Click;
             // 
+            // pictureBox1
+            // 
+            pictureBox1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
+            pictureBox1.BackgroundImage = Properties.Resources.drop;
+            pictureBox1.BackgroundImageLayout = ImageLayout.Stretch;
+            pictureBox1.Location = new Point(188, 20);
+            pictureBox1.Name = "pictureBox1";
+            pictureBox1.Size = new Size(25, 25);
+            pictureBox1.TabIndex = 7;
+            pictureBox1.TabStop = false;
+            // 
             // plantsListlayout
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.PaleGreen;
+            BackColor = Color.FromArgb(45, 69, 47);
+            Controls.Add(pictureBox1);
             Controls.Add(waterDay);
             Controls.Add(label4);
             Controls.Add(plantingMode);
@@ -107,6 +130,7 @@
             Name = "plantsListlayout";
             Size = new Size(368, 95);
             ((System.ComponentModel.ISupportInitialize)picturePlant).EndInit();
+            ((System.ComponentModel.ISupportInitialize)pictureBox1).EndInit();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -119,5 +143,6 @@
         private Label plantingMode;
         private Label label4;
         private Label waterDay;
+        private PictureBox pictureBox1;
     }
 }

@@ -48,6 +48,7 @@
             // plantName
             // 
             plantName.Font = new Font("Segoe UI", 7F);
+            plantName.ForeColor = Color.Black;
             plantName.Location = new Point(100, 12);
             plantName.Name = "plantName";
             plantName.Size = new Size(90, 49);
@@ -59,6 +60,7 @@
             // 
             plantCategory.AutoSize = true;
             plantCategory.Font = new Font("Segoe UI", 8F);
+            plantCategory.ForeColor = Color.Black;
             plantCategory.Location = new Point(100, 61);
             plantCategory.Name = "plantCategory";
             plantCategory.Size = new Size(45, 19);
@@ -67,7 +69,9 @@
             // 
             // plantCondition
             // 
+            plantCondition.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
             plantCondition.AutoSize = true;
+            plantCondition.ForeColor = Color.Black;
             plantCondition.Location = new Point(196, 20);
             plantCondition.Name = "plantCondition";
             plantCondition.Size = new Size(50, 20);
@@ -76,7 +80,9 @@
             // 
             // waterDay
             // 
+            waterDay.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
             waterDay.Font = new Font("Segoe UI", 6F);
+            waterDay.ForeColor = Color.Black;
             waterDay.Location = new Point(196, 65);
             waterDay.Name = "waterDay";
             waterDay.Size = new Size(56, 12);
@@ -86,7 +92,9 @@
             // 
             // plantLocation
             // 
+            plantLocation.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             plantLocation.Font = new Font("Segoe UI", 6F);
+            plantLocation.ForeColor = Color.Black;
             plantLocation.Location = new Point(258, 27);
             plantLocation.Name = "plantLocation";
             plantLocation.Size = new Size(57, 50);

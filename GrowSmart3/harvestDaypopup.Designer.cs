@@ -46,7 +46,7 @@
             // 
             panel1.BackColor = Color.FromArgb(244, 255, 233);
             panel1.Controls.Add(label1);
-            panel1.Location = new Point(154, 0);
+            panel1.Location = new Point(159, 3);
             panel1.Name = "panel1";
             panel1.Size = new Size(136, 37);
             panel1.TabIndex = 1;
@@ -54,9 +54,10 @@
             // label1
             // 
             label1.AutoSize = true;
+            label1.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
             label1.Location = new Point(6, 8);
             label1.Name = "label1";
-            label1.Size = new Size(124, 20);
+            label1.Size = new Size(128, 19);
             label1.TabIndex = 0;
             label1.Text = "Ready To Harvest";
             // 

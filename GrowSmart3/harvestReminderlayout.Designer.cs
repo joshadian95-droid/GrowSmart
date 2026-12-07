@@ -34,25 +34,27 @@
             // 
             // plantName
             // 
+            plantName.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             plantName.Font = new Font("Segoe UI", 6F);
             plantName.ForeColor = SystemColors.ControlLightLight;
-            plantName.Location = new Point(3, 12);
+            plantName.Location = new Point(0, 3);
             plantName.Name = "plantName";
-            plantName.Size = new Size(69, 25);
+            plantName.Size = new Size(69, 46);
             plantName.TabIndex = 0;
             plantName.Text = "label1";
             plantName.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // harvestDate
             // 
+            harvestDate.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
             harvestDate.Font = new Font("Segoe UI", 6F);
             harvestDate.ForeColor = SystemColors.ButtonHighlight;
-            harvestDate.Location = new Point(78, 6);
+            harvestDate.Location = new Point(119, 6);
             harvestDate.Name = "harvestDate";
             harvestDate.Size = new Size(66, 40);
             harvestDate.TabIndex = 1;
             harvestDate.Text = "Day";
-            harvestDate.TextAlign = ContentAlignment.MiddleLeft;
+            harvestDate.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // harvestReminderlayout
             // 
@@ -63,7 +65,7 @@
             Controls.Add(harvestDate);
             Controls.Add(plantName);
             Name = "harvestReminderlayout";
-            Size = new Size(150, 51);
+            Size = new Size(191, 51);
             Load += harvestReminderlayout_Load;
             ResumeLayout(false);
         }
