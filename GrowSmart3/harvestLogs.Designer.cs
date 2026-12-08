@@ -29,13 +29,14 @@
         private void InitializeComponent()
         {
             panel1 = new Panel();
-            button1 = new Button();
+            harvestExport = new Button();
             label4 = new Label();
             plantsHarvestlist = new FlowLayoutPanel();
             panel2 = new Panel();
             totalQuantity = new Label();
             totalPlants = new Label();
             label1 = new Label();
+            label2 = new Label();
             panel1.SuspendLayout();
             panel2.SuspendLayout();
             SuspendLayout();
@@ -43,29 +44,29 @@
             // panel1
             // 
             panel1.BackColor = Color.FromArgb(202, 219, 183);
-            panel1.Controls.Add(button1);
+            panel1.Controls.Add(harvestExport);
             panel1.Controls.Add(label4);
             panel1.Controls.Add(plantsHarvestlist);
             panel1.Controls.Add(panel2);
-            panel1.Location = new Point(16, 151);
+            panel1.Location = new Point(20, 104);
             panel1.Name = "panel1";
             panel1.Size = new Size(711, 424);
             panel1.TabIndex = 0;
             // 
-            // button1
+            // harvestExport
             // 
-            button1.BackColor = SystemColors.ActiveCaption;
-            button1.BackgroundImageLayout = ImageLayout.Stretch;
-            button1.Font = new Font("Segoe UI", 10F, FontStyle.Italic);
-            button1.Image = Properties.Resources.akar_icons_download;
-            button1.ImageAlign = ContentAlignment.TopLeft;
-            button1.Location = new Point(553, 3);
-            button1.Name = "button1";
-            button1.Size = new Size(104, 42);
-            button1.TabIndex = 3;
-            button1.Text = "Export";
-            button1.TextImageRelation = TextImageRelation.TextBeforeImage;
-            button1.UseVisualStyleBackColor = false;
+            harvestExport.BackColor = SystemColors.ActiveCaption;
+            harvestExport.BackgroundImageLayout = ImageLayout.Stretch;
+            harvestExport.Font = new Font("Segoe UI", 10F, FontStyle.Italic);
+            harvestExport.Image = Properties.Resources.akar_icons_download;
+            harvestExport.ImageAlign = ContentAlignment.TopLeft;
+            harvestExport.Location = new Point(553, 3);
+            harvestExport.Name = "harvestExport";
+            harvestExport.Size = new Size(104, 42);
+            harvestExport.TabIndex = 3;
+            harvestExport.Text = "Export";
+            harvestExport.TextImageRelation = TextImageRelation.TextBeforeImage;
+            harvestExport.UseVisualStyleBackColor = false;
             // 
             // label4
             // 
@@ -79,10 +80,13 @@
             // 
             // plantsHarvestlist
             // 
+            plantsHarvestlist.AutoScroll = true;
+            plantsHarvestlist.FlowDirection = FlowDirection.TopDown;
             plantsHarvestlist.Location = new Point(22, 104);
             plantsHarvestlist.Name = "plantsHarvestlist";
             plantsHarvestlist.Size = new Size(668, 320);
             plantsHarvestlist.TabIndex = 1;
+            plantsHarvestlist.WrapContents = false;
             // 
             // panel2
             // 
@@ -122,12 +126,25 @@
             label1.TabIndex = 0;
             label1.Text = "DATE";
             // 
+            // label2
+            // 
+            label2.AutoSize = true;
+            label2.BackColor = Color.Transparent;
+            label2.Font = new Font("Segoe UI Semibold", 21F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            label2.ForeColor = Color.FromArgb(244, 255, 233);
+            label2.Location = new Point(42, 32);
+            label2.Name = "label2";
+            label2.Size = new Size(227, 47);
+            label2.TabIndex = 1;
+            label2.Text = "Harvest Logs";
+            // 
             // harvestLogs
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             BackgroundImage = Properties.Resources._17977aaa_690c_4bd9_a8cc_d579f9fa3330;
             BackgroundImageLayout = ImageLayout.Stretch;
+            Controls.Add(label2);
             Controls.Add(panel1);
             DoubleBuffered = true;
             Name = "harvestLogs";
@@ -137,6 +154,7 @@
             panel2.ResumeLayout(false);
             panel2.PerformLayout();
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
@@ -148,6 +166,7 @@
         private Label label1;
         private Label label4;
         private FlowLayoutPanel plantsHarvestlist;
-        private Button button1;
+        private Button harvestExport;
+        private Label label2;
     }
 }

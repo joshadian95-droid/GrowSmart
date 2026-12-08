@@ -12,6 +12,7 @@ namespace GrowSmart3
     public partial class harvestDaypopup : UserControl
     {
         public event Action<UserPlantRow>? ReadyRequested;
+        public event Action<UserPlantRow>? NotYetRequested;
         public event Action<int>? TileDismissed;   // user plant id
         public harvestDaypopup()
         {
@@ -19,6 +20,7 @@ namespace GrowSmart3
             plantsHarvestlist.WrapContents = true;     // tiles wrap onto the next row
             plantsHarvestlist.AutoScroll = true;
             plantsHarvestlist.Padding = new Padding(10, 10, 0, 0);   // left, top, right, bottom: shifts every tile
+            
             CaptureDesign();
         }
         public harvestPlantstile? FindTile(int userPlantId) => plantsHarvestlist.Controls.OfType<harvestPlantstile>().FirstOrDefault(t => t.Row?.UserPlantId == userPlantId);
@@ -91,9 +93,7 @@ namespace GrowSmart3
                 plantsHarvestlist.Controls.Add(tile);
                 tile.NotYetClicked += t =>
                 {
-                    int id = t.Row!.UserPlantId;
-                    RemoveTile(id);
-                    TileDismissed?.Invoke(id);
+                    if (t.Row != null) NotYetRequested?.Invoke(t.Row);   // Form2 saves the new date, then removes the tile
                 };
 
             }
@@ -111,6 +111,7 @@ namespace GrowSmart3
             plantsHarvestlist.Controls.Remove(tile);
             tile.Dispose();
 
+            if (plantsHarvestlist.Controls.Count == 0) Visible = false;   // nothing left to show
         }
     }
 }

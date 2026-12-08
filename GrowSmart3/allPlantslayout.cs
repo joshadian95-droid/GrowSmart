@@ -80,7 +80,7 @@ namespace GrowSmart3
         public void SetCondition(bool isHealthy)
         {
             plantCondition.Text = isHealthy ? "Healthy" : "Rotting";
-            //plantCondition.ForeColor = isHealthy ? Color.White : Color.FromArgb(244, 255, 233);
+            plantCondition.ForeColor = isHealthy ? Color.FromArgb(17, 130, 55) : Color.FromArgb(98, 53, 1);
         }
         private void allPlantslayout_Load(object sender, EventArgs e)
         {

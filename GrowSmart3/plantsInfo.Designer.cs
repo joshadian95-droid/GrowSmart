@@ -47,6 +47,8 @@
             label5 = new Label();
             plantAlbum = new PictureBox();
             label2 = new Label();
+            panel4 = new Panel();
+            removePlants = new Label();
             ((System.ComponentModel.ISupportInitialize)plantPicture).BeginInit();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox2).BeginInit();
@@ -55,6 +57,7 @@
             panel3.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox4).BeginInit();
             ((System.ComponentModel.ISupportInitialize)plantAlbum).BeginInit();
+            panel4.SuspendLayout();
             SuspendLayout();
             // 
             // plantPicture
@@ -234,11 +237,31 @@
             label2.TabIndex = 9;
             label2.Text = "Album";
             // 
+            // panel4
+            // 
+            panel4.BackColor = Color.FromArgb(192, 0, 0);
+            panel4.Controls.Add(removePlants);
+            panel4.Location = new Point(214, 346);
+            panel4.Name = "panel4";
+            panel4.Size = new Size(85, 30);
+            panel4.TabIndex = 10;
+            // 
+            // removePlants
+            // 
+            removePlants.AutoSize = true;
+            removePlants.ForeColor = SystemColors.ControlLightLight;
+            removePlants.Location = new Point(10, 5);
+            removePlants.Name = "removePlants";
+            removePlants.Size = new Size(63, 20);
+            removePlants.TabIndex = 0;
+            removePlants.Text = "Remove";
+            // 
             // plantsInfo
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(247, 255, 243);
+            Controls.Add(panel4);
             Controls.Add(label2);
             Controls.Add(plantAlbum);
             Controls.Add(panel3);
@@ -249,7 +272,7 @@
             Controls.Add(plantName);
             Controls.Add(plantPicture);
             Name = "plantsInfo";
-            Size = new Size(321, 362);
+            Size = new Size(321, 392);
             ((System.ComponentModel.ISupportInitialize)plantPicture).EndInit();
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
@@ -261,6 +284,8 @@
             panel3.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox4).EndInit();
             ((System.ComponentModel.ISupportInitialize)plantAlbum).EndInit();
+            panel4.ResumeLayout(false);
+            panel4.PerformLayout();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -285,5 +310,7 @@
         private Label label5;
         private PictureBox plantAlbum;
         private Label label2;
+        private Panel panel4;
+        private Label removePlants;
     }
 }

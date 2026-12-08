@@ -12,9 +12,16 @@ public record PlantPage(List<PlantTypeItem> Items, int Total);
 public static class UserPlantRepository
 
 {
+    // Stops characters such as % and _ in the search box from acting as wildcards
+    private static string EscapeLike(string text) =>
+        text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_").Replace("[", @"\[");
+    // the logged-in account (set by Form1 after a successful login)
+    private static int CurrentUserId =>
+        Session.Current?.UserId ?? throw new InvalidOperationException("Please log in first.");
     public static event Action<List<UserPlantRow>>? PlantsLoaded;
+    private const int NotYetExtraDays = 7;
     public static event Action? HarvestsChanged;
-    
+    public static event Action<int>? WateredChanged;   // plant id
     public static event Action? PlantsChanged;
     public static event Action<int, bool>? HealthChanged;   // plant id, isHealthy
     // ---------- Used by the plant browser (new) ----------
@@ -130,12 +137,12 @@ public static class UserPlantRepository
 
     // Saves a new plant. The expected harvest date is worked out in SQL from the plant type.
     public static async Task AddAsync(int plantTypeId, string? nickname, int quantity, string location,
-                                      DateTime plantingDate, int waterEveryDays)
+                                  DateTime plantingDate, int waterEveryDays)
     {
         const string sql = @"
 INSERT INTO dbo.UserPlants
-    (PlantTypeId, Nickname, Quantity, Location, PlantingDate, ExpectedHarvestDate, WaterEveryDays, LastWateredDate)
-SELECT PlantTypeId, @nickname, @quantity, @location, @planting,
+    (UserId, PlantTypeId, Nickname, Quantity, Location, PlantingDate, ExpectedHarvestDate, WaterEveryDays, LastWateredDate)
+SELECT @uid, PlantTypeId, @nickname, @quantity, @location, @planting,
        DATEADD(DAY, (DaysToMaturityMin + DaysToMaturityMax) / 2, @planting),
        @every, @planting
 FROM dbo.vw_PlantsWithHarvestDays
@@ -145,6 +152,7 @@ WHERE PlantTypeId = @typeId;";
         await conn.OpenAsync();
 
         await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
         cmd.Parameters.Add("@nickname", SqlDbType.NVarChar, 100).Value = (object?)nickname ?? DBNull.Value;
         cmd.Parameters.Add("@quantity", SqlDbType.Int).Value = quantity;
         cmd.Parameters.Add("@location", SqlDbType.NVarChar, 50).Value = location;
@@ -155,24 +163,24 @@ WHERE PlantTypeId = @typeId;";
         int rows = await cmd.ExecuteNonQueryAsync();
         if (rows == 0)
             throw new InvalidOperationException("That plant type was not found in the database.");
-        await ReloadAsync();   // so that the My Plants section updates automatically
+        await ReloadAsync();
     }
 
-    // The plants shown in the My Plants section (newest first)
     public static async Task<List<UserPlantRow>> GetGrowingAsync()
     {
+
         const string sql = @"
-    SELECT up.UserPlantId,
-           COALESCE(NULLIF(up.Nickname, N''), pt.CommonName) AS DisplayName,
-           pt.CommonName, pt.Category, up.Quantity, up.Location,
-           up.PlantingDate, up.ExpectedHarvestDate,
-           DATEADD(DAY, up.WaterEveryDays, up.LastWateredDate) AS NextWaterDate,
-           up.IsHealthy,
-           up.PlantTypeId
-    FROM dbo.UserPlants AS up
-    JOIN dbo.PlantTypes AS pt ON pt.PlantTypeId = up.PlantTypeId
-    WHERE up.Status = N'Growing'
-    ORDER BY up.CreatedAt DESC, up.UserPlantId DESC;";
+SELECT up.UserPlantId,
+       COALESCE(NULLIF(up.Nickname, N''), pt.CommonName) AS DisplayName,
+       pt.CommonName, pt.Category, up.Quantity, up.Location,
+       up.PlantingDate, up.ExpectedHarvestDate,
+       DATEADD(DAY, up.WaterEveryDays, up.LastWateredDate) AS NextWaterDate,
+       up.IsHealthy,
+       up.PlantTypeId
+FROM dbo.UserPlants AS up
+JOIN dbo.PlantTypes AS pt ON pt.PlantTypeId = up.PlantTypeId
+WHERE up.Status = N'Growing' AND up.UserId = @uid
+ORDER BY up.CreatedAt DESC, up.UserPlantId DESC;";
 
         var rows = new List<UserPlantRow>();
 
@@ -180,6 +188,7 @@ WHERE PlantTypeId = @typeId;";
         await conn.OpenAsync();
 
         await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -193,49 +202,65 @@ WHERE PlantTypeId = @typeId;";
         return rows;
     }
 
-    // Stops characters such as % and _ in the search box from acting as wildcards
-    private static string EscapeLike(string text) =>
-        text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_").Replace("[", @"\[");
-
     public static async Task<DateTime?> GetExpectedHarvestAsync(int userPlantId)
     {
-        const string sql = "SELECT ExpectedHarvestDate FROM dbo.UserPlants WHERE UserPlantId = @id";
+        const string sql = @"SELECT ExpectedHarvestDate FROM dbo.UserPlants
+                         WHERE UserPlantId = @id AND UserId = @uid";
 
         await using var conn = new SqlConnection(Db.ConnectionString);
         await conn.OpenAsync();
 
         await using var cmd = new SqlCommand(sql, conn);
         cmd.Parameters.Add("@id", SqlDbType.Int).Value = userPlantId;
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
 
         object? result = await cmd.ExecuteScalarAsync();
         return result == null || result == DBNull.Value ? null : Convert.ToDateTime(result);
     }
+
     public static async Task<int> GetNextPlotNumberAsync()
     {
         const string sql = @"
-        SELECT ISNULL(MAX(TRY_CAST(SUBSTRING(Location, 6, 10) AS INT)), 0) + 1
-        FROM dbo.UserPlants
-        WHERE Location LIKE N'Plot [0-9]%';";
+SELECT ISNULL(MAX(TRY_CAST(SUBSTRING(Location, 6, 10) AS INT)), 0) + 1
+FROM dbo.UserPlants
+WHERE UserId = @uid AND Location LIKE N'Plot [0-9]%';";
 
         await using var conn = new SqlConnection(Db.ConnectionString);
         await conn.OpenAsync();
 
         await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
         return Convert.ToInt32(await cmd.ExecuteScalarAsync());
     }
-    // Saved plots, plus any plot already used by a plant
+
+    public static async Task<int> GetNextPotNumberAsync()
+    {
+        const string sql = @"
+SELECT ISNULL(MAX(TRY_CAST(SUBSTRING(Location, 5, 10) AS INT)), 0) + 1
+FROM dbo.UserPlants
+WHERE UserId = @uid AND Location LIKE N'Pot [0-9]%';";
+
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+    }
+
     public static async Task<List<string>> GetPlotNamesAsync()
     {
         const string sql = @"
-        SELECT Name FROM dbo.Plots
-        UNION
-        SELECT DISTINCT Location FROM dbo.UserPlants WHERE Location LIKE N'Plot%'
-        ORDER BY 1;";
+SELECT Name FROM dbo.Plots WHERE UserId = @uid
+UNION
+SELECT DISTINCT Location FROM dbo.UserPlants WHERE UserId = @uid AND Location LIKE N'Plot%'
+ORDER BY 1;";
 
         var names = new List<string>();
         await using var conn = new SqlConnection(Db.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync()) names.Add(reader.GetString(0));
         return names;
@@ -244,31 +269,21 @@ WHERE PlantTypeId = @typeId;";
     public static async Task AddPlotAsync(string name)
     {
         const string sql = @"
-    IF NOT EXISTS (SELECT 1 FROM dbo.Plots WHERE Name = @name)
-    INSERT INTO dbo.Plots (Name) VALUES (@name);";
+IF NOT EXISTS (SELECT 1 FROM dbo.Plots WHERE Name = @name AND UserId = @uid)
+INSERT INTO dbo.Plots (UserId, Name) VALUES (@uid, @name);";
 
         await using var conn = new SqlConnection(Db.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
         cmd.Parameters.Add("@name", SqlDbType.NVarChar, 50).Value = name;
         await cmd.ExecuteNonQueryAsync();
     }
-    public static async Task<int> GetNextPotNumberAsync()
-    {
-        const string sql = @"
-    SELECT ISNULL(MAX(TRY_CAST(SUBSTRING(Location, 5, 10) AS INT)), 0) + 1
-    FROM dbo.UserPlants
-    WHERE Location LIKE N'Pot [0-9]%';";
 
-        await using var conn = new SqlConnection(Db.ConnectionString);
-        await conn.OpenAsync();
-
-        await using var cmd = new SqlCommand(sql, conn);
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync());
-    }
     public static async Task SetHealthAsync(int userPlantId, bool isHealthy)
     {
-        const string sql = "UPDATE dbo.UserPlants SET IsHealthy = @healthy WHERE UserPlantId = @id;";
+        const string sql = @"UPDATE dbo.UserPlants SET IsHealthy = @healthy
+                         WHERE UserPlantId = @id AND UserId = @uid;";
 
         await using var conn = new SqlConnection(Db.ConnectionString);
         await conn.OpenAsync();
@@ -276,19 +291,22 @@ WHERE PlantTypeId = @typeId;";
         await using var cmd = new SqlCommand(sql, conn);
         cmd.Parameters.Add("@healthy", SqlDbType.Bit).Value = isHealthy;
         cmd.Parameters.Add("@id", SqlDbType.Int).Value = userPlantId;
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
         await cmd.ExecuteNonQueryAsync();
         HealthChanged?.Invoke(userPlantId, isHealthy);
     }
+
     public static async Task AddHarvestAsync(UserPlantRow row, int quantity)
     {
         const string sql = @"
-INSERT INTO dbo.HarvestLogs (UserPlantId, PlantTypeId, PlantName, Quantity, HarvestDate)
-VALUES (@userPlantId, @typeId, @name, @qty, @date);";
+INSERT INTO dbo.HarvestLogs (UserId, UserPlantId, PlantTypeId, PlantName, Quantity, HarvestDate)
+VALUES (@uid, @userPlantId, @typeId, @name, @qty, @date);";
 
         await using var conn = new SqlConnection(Db.ConnectionString);
         await conn.OpenAsync();
 
         await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
         cmd.Parameters.Add("@userPlantId", SqlDbType.Int).Value = row.UserPlantId;
         cmd.Parameters.Add("@typeId", SqlDbType.Int).Value = row.PlantTypeId;
         cmd.Parameters.Add("@name", SqlDbType.NVarChar, 150).Value = row.DisplayName;
@@ -297,24 +315,168 @@ VALUES (@userPlantId, @typeId, @name, @qty, @date);";
         await cmd.ExecuteNonQueryAsync();
 
         HarvestsChanged?.Invoke();
-        await ReloadAsync();          // the plant leaves the Growing lists on every screen
+        await ReloadAsync();
+    }
+    public static async Task<DateTime?> PostponeHarvestAsync(int userPlantId)
+    {
+        const string sql = @"
+UPDATE up
+SET up.ExpectedHarvestDate =
+    CASE WHEN DATEADD(DAY, pt.DaysToMaturityMax, up.PlantingDate) >
+              CASE WHEN up.ExpectedHarvestDate > @today THEN up.ExpectedHarvestDate ELSE @today END
+         THEN DATEADD(DAY, pt.DaysToMaturityMax, up.PlantingDate)
+         ELSE DATEADD(DAY, @extra, @today) END
+FROM dbo.UserPlants AS up
+JOIN dbo.PlantTypes AS pt ON pt.PlantTypeId = up.PlantTypeId
+WHERE up.UserPlantId = @id AND up.UserId = @uid;
+
+SELECT ExpectedHarvestDate FROM dbo.UserPlants WHERE UserPlantId = @id AND UserId = @uid;";
+
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@id", SqlDbType.Int).Value = userPlantId;
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
+        cmd.Parameters.Add("@today", SqlDbType.Date).Value = DateTime.Today;
+        cmd.Parameters.Add("@extra", SqlDbType.Int).Value = NotYetExtraDays;
+
+        object? result = await cmd.ExecuteScalarAsync();
+        await ReloadAsync();                       // calendar, reminders and lists refresh
+        return result == null || result == DBNull.Value ? null : Convert.ToDateTime(result);
     }
 
+    // "Ready" + keep it: log the harvest, keep the plant, and restart from the minimum days
+    public static async Task HarvestAndKeepGrowingAsync(UserPlantRow row, int quantity)
+    {
+        const string sql = @"
+        SET XACT_ABORT ON;
+        BEGIN TRAN;
+
+        INSERT INTO dbo.HarvestLogs (UserId, UserPlantId, PlantTypeId, PlantName, Quantity, HarvestDate)
+        VALUES (@uid, @userPlantId, @typeId, @name, @qty, @date);
+
+        UPDATE up
+        SET up.Status = N'Growing',
+            up.ExpectedHarvestDate = DATEADD(DAY, pt.DaysToMaturityMin, @date)
+        FROM dbo.UserPlants AS up
+        JOIN dbo.PlantTypes AS pt ON pt.PlantTypeId = up.PlantTypeId
+        WHERE up.UserPlantId = @userPlantId AND up.UserId = @uid;
+
+        COMMIT;";
+
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
+        cmd.Parameters.Add("@userPlantId", SqlDbType.Int).Value = row.UserPlantId;
+        cmd.Parameters.Add("@typeId", SqlDbType.Int).Value = row.PlantTypeId;
+        cmd.Parameters.Add("@name", SqlDbType.NVarChar, 150).Value = row.DisplayName;
+        cmd.Parameters.Add("@qty", SqlDbType.Int).Value = quantity;
+        cmd.Parameters.Add("@date", SqlDbType.Date).Value = DateTime.Today;
+        await cmd.ExecuteNonQueryAsync();
+
+        HarvestsChanged?.Invoke();
+        await ReloadAsync();
+    }
     public static async Task<List<HarvestRecord>> GetHarvestsAsync()
     {
         const string sql = @"
-    SELECT TOP 200 HarvestLogId, PlantTypeId, PlantName, Quantity, HarvestDate
-    FROM dbo.HarvestLogs
-    ORDER BY HarvestDate DESC, HarvestLogId DESC;";
+        SELECT TOP 200 HarvestLogId, PlantTypeId, PlantName, Quantity, HarvestDate
+        FROM dbo.HarvestLogs
+        WHERE UserId = @uid
+        ORDER BY HarvestDate DESC, HarvestLogId DESC;";
 
         var list = new List<HarvestRecord>();
         await using var conn = new SqlConnection(Db.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
             list.Add(new HarvestRecord(reader.GetInt32(0), reader.GetInt32(1), reader.GetString(2),
                                        reader.GetInt32(3), reader.GetDateTime(4)));
+        return list;
+    }
+    // Sets the last watered date to today, so the next watering is WaterEveryDays from now
+    public static async Task MarkWateredAsync(int userPlantId)
+    {
+        const string sql = @"UPDATE dbo.UserPlants SET LastWateredDate = @today
+                         WHERE UserPlantId = @id AND UserId = @uid;";
+
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@today", SqlDbType.Date).Value = DateTime.Today;
+        cmd.Parameters.Add("@id", SqlDbType.Int).Value = userPlantId;
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
+
+        if (await cmd.ExecuteNonQueryAsync() == 0)
+            throw new InvalidOperationException("That plant was not found.");
+
+        WateredChanged?.Invoke(userPlantId);
+    }
+    // A rotting plant that the user deletes is marked Failed. The row stays, so its history is kept.
+    public static async Task RemovePlantAsync(int userPlantId)
+    {
+        const string sql = @"UPDATE dbo.UserPlants SET Status = N'Failed'
+                         WHERE UserPlantId = @id AND UserId = @uid;";
+
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@id", SqlDbType.Int).Value = userPlantId;
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
+
+        if (await cmd.ExecuteNonQueryAsync() == 0)
+            throw new InvalidOperationException("That plant was not found.");
+
+        await ReloadAsync();   // dashboard, calendar, reminders and My Plants all refresh
+    }
+    public static async Task AddFertilizerAsync(string name, decimal price)
+    {
+        const string sql = @"
+        INSERT INTO dbo.FertilizerExpenses (UserId, Name, Price)
+        VALUES (@uid, @name, @price);";
+
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
+        cmd.Parameters.Add("@name", SqlDbType.NVarChar, 100).Value = name;
+        var p = cmd.Parameters.Add("@price", SqlDbType.Decimal);
+        p.Precision = 18; p.Scale = 2; p.Value = price;
+
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public static async Task<List<FertilizerExpense>> GetFertilizersAsync()
+    {
+        const string sql = @"
+        SELECT Id, Name, Price, CreatedAt
+        FROM dbo.FertilizerExpenses
+        WHERE UserId = @uid
+        ORDER BY CreatedAt, Id;";
+
+        var list = new List<FertilizerExpense>();
+        await using var conn = new SqlConnection(Db.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@uid", SqlDbType.Int).Value = CurrentUserId;
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            list.Add(new FertilizerExpense
+            {
+                Id = reader.GetInt32(0),
+                Name = reader.GetString(1),
+                Price = reader.GetDecimal(2),
+                CreatedAt = reader.GetDateTime(3)
+            });
+        }
         return list;
     }
     public static async Task ReloadAsync()

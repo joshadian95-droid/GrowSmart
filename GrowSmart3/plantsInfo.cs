@@ -14,7 +14,9 @@ namespace GrowSmart3
         public int UserPlantId { get; private set; }
         public event Action? AlbumRequested;
         private readonly HashSet<Control> _albumControls = new();
-        public bool IsAlbumControl(Control c) => _albumControls.Contains(c);
+        private bool _watering;
+        private bool _removing;
+        public bool IsAlbumControl(Control c) => _albumControls.Contains(c) || c == waterDay || c == removePlants;
 
         public plantsInfo()
         {
@@ -22,6 +24,10 @@ namespace GrowSmart3
             MinimumSize = MaximumSize = Size;          // keep the designed size
             plantPicture.SizeMode = PictureBoxSizeMode.Zoom;
             WireAlbum();
+            removePlants.Cursor = Cursors.Hand;
+            removePlants.Click += async (s, e) => await RemoveAsync();
+            waterDay.Cursor = Cursors.Hand;
+            waterDay.Click += async (s, e) => await MarkWateredAsync();
             Disposed += (s, e) => plantPicture.Image?.Dispose();
         }
         public void SetPlant(UserPlantRow row)
@@ -73,6 +79,21 @@ namespace GrowSmart3
             box.Image = img;
             old?.Dispose();
         }
+        private async Task MarkWateredAsync()
+        {
+            if (_watering || UserPlantId == 0) return;     // ignore double clicks
+            _watering = true;
+            try
+            {
+                await UserPlantRepository.MarkWateredAsync(UserPlantId);
+                waterDay.Text = "Watered today";           // the watered value
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not save the watering");
+            }
+            finally { _watering = false; }
+        }
         private void WireAlbum()
         {
             _albumControls.Add(plantAlbum);                       // the icon
@@ -86,6 +107,31 @@ namespace GrowSmart3
                 c.Cursor = Cursors.Hand;
                 c.Click += (s, e) => AlbumRequested?.Invoke();
             }
+        }
+
+        private async Task RemoveAsync()
+        {
+            if (_removing || UserPlantId == 0) return;       // ignore double clicks
+
+            var answer = MessageBox.Show(this,
+                $"Do you want to delete {plantName.Text}?\n\nIt will be removed from your plants.",
+                "Remove plant", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);            // "No" is the default, so Enter doesn't delete
+
+            if (answer != DialogResult.Yes) return;
+
+            _removing = true;
+            try
+            {
+                await UserPlantRepository.RemovePlantAsync(UserPlantId);
+                
+                // ReloadAsync (called inside) refreshes every list and closes this popup
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not remove the plant");
+            }
+            finally { _removing = false; }
         }
     }
 }

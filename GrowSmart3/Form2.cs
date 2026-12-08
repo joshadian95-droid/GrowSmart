@@ -22,7 +22,9 @@ namespace GrowSmart3
         public Form2()
         {
             InitializeComponent();
-
+            userName.Text = $"Hello, {Session.Current?.Username}";
+            logOutbutton.Cursor = Cursors.Hand;
+            logOutbutton.Click += (s, e) => LogOut();
             backgroundImage = dashBoardPanel.BackgroundImage;
             dashBoardPanel.BackgroundImage = SetOpacity(backgroundImage, 0.4f);
             flpMyplants.FlowDirection = FlowDirection.TopDown;
@@ -33,10 +35,10 @@ namespace GrowSmart3
             flpMyplants.HorizontalScroll.Visible = true;
             flpMyplants.HorizontalScroll.Maximum = 0;
             flpMyplants.AutoScroll = true;
-            flpCondition.HorizontalScroll.Enabled = false;
+            flpCondition.HorizontalScroll.Enabled = true;
             flpCondition.HorizontalScroll.Visible = false;
             flpCondition.HorizontalScroll.Maximum = 0;
-            flpCondition.AutoScroll = false;   // set again so the change takes effect
+            flpCondition.AutoScroll = true;   // set again so the change takes effect
             flpHarvestreminder.FlowDirection = FlowDirection.TopDown;
             flpHarvestreminder.WrapContents = false;
             flpHarvestreminder.AutoScroll = true;
@@ -70,10 +72,22 @@ namespace GrowSmart3
             _ready.Confirmed += async (r, qty) =>
             {
                 _ready.Visible = false;
+
+                var answer = MessageBox.Show(this,
+                    $"Remove {r.DisplayName} from your dashboard?\n\n" +
+                    "Yes: the harvest is done, remove it.\n" +
+                    "No: keep it growing or schedule the next harvest.",
+                    "Harvest saved", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+
+                if (answer == DialogResult.Cancel) return;       // nothing is saved
+
                 _harvestPopup?.RemoveTile(r.UserPlantId);
                 try
                 {
-                    await UserPlantRepository.AddHarvestAsync(r, qty);
+                    if (answer == DialogResult.Yes)
+                        await UserPlantRepository.AddHarvestAsync(r, qty);
+                    else
+                        await UserPlantRepository.HarvestAndKeepGrowingAsync(r, qty);
                 }
                 catch (Exception ex)
                 {
@@ -85,6 +99,8 @@ namespace GrowSmart3
                 await LoadMyPlantsAsync();
                 foreach (var b in _sectionFactories.Keys) GetSection(b);   // build sections while idle
             };
+            UserPlantRepository.WateredChanged += OnWatered;
+            FormClosed += (s, e) => UserPlantRepository.WateredChanged -= OnWatered;
             plantNotification.Click += (s, e) => ToggleNotifications();
             Click += (s, e) => { if (_addPlantsView != null) _addPlantsView.Visible = false; };
             flpMyplants.Click += (s, e) => { if (_addPlantsView != null) _addPlantsView.Visible = false; };
@@ -93,9 +109,18 @@ namespace GrowSmart3
             flpMyplants.Resize += (s, e) => FitWidth(flpMyplants);
             flpHarvestreminder.Resize += (s, e) => FitWidth(flpHarvestreminder);
             Resize += (s, e) => PositionAddPlants();
+            flpExpenselist.FlowDirection = FlowDirection.TopDown;
+            flpExpenselist.WrapContents = false;
+            flpExpenselist.AutoScroll = true;
+            flpExpenselist.ClientSizeChanged += (s, e) => ResizeExpenseTiles();
+
+            addFertilizer.Cursor = Cursors.Hand;
+            addFertilizer.Click += addFertilizer_Click;
+            UpdateTotalExpense();
 
         }
         private DateTime _calMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+        public bool LoggedOut { get; private set; }   // Form1 reads this when Form2 closes
         private string? _rowsSignature;
         private bool _reloading;
         private readonly Dictionary<Button, Func<Control>> _sectionFactories = new();
@@ -112,7 +137,7 @@ namespace GrowSmart3
         private readonly HashSet<int> _notified = new();      // plants already announced today
         private readonly HashSet<int> _usedSlots = new();     // vertical positions in use
         private const int MaxToasts = 3;                     // don't flood the screen
-        private const int MaxMyPlants = 10;
+        private const int MaxMyPlants = 3;
         private float _scale = 1f;
         private readonly Queue<UserPlantRow> _toastQueue = new();
         private int _activeToasts;
@@ -217,7 +242,7 @@ namespace GrowSmart3
         
         private void RescaleCards()
         {
-            foreach (var flp in new[] { flpCondition, flpMyplants, flpHarvestreminder })
+            foreach (var flp in new[] { flpCondition, flpMyplants, flpHarvestreminder, flpExpenselist })
             {
                 flp.SuspendLayout();
                 foreach (Control card in flp.Controls)
@@ -518,10 +543,12 @@ namespace GrowSmart3
                     LoadConditionList(rows);
                     LoadMyPlantsList(rows);
                     LoadHarvestReminders(rows);
+                    LoadFertilizersAsync();
                     RescaleCards();
                     FitWidth(flpCondition);
                     FitWidth(flpMyplants);
                     FitWidth(flpHarvestreminder);
+                    FitWidth(flpExpenselist);
                 }
                 finally { SetRedraw(dashBoardPanel, true); }
             }
@@ -567,6 +594,25 @@ namespace GrowSmart3
         {
             try
             {
+                if (!isHealthy)
+                {
+                    string name = _rows.FirstOrDefault(r => r.UserPlantId == userPlantId)?.DisplayName
+                                  ?? "This plant";
+
+                    var answer = MessageBox.Show(this,
+                        $"{name} is rotting.\n\nDo you want to delete it?\n\n" +
+                        "Yes: remove it from your plants.\n" +
+                        "No: keep it and mark it as rotting.",
+                        "Plant is rotting", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+
+                    if (answer == DialogResult.Yes)
+                    {
+                        _harvestPopup?.RemoveTile(userPlantId);        // in case today's harvest popup is open
+                        await UserPlantRepository.RemovePlantAsync(userPlantId);
+                        return;
+                    }
+                }
+
                 await UserPlantRepository.SetHealthAsync(userPlantId, isHealthy);
             }
             catch (Exception ex)
@@ -608,6 +654,7 @@ namespace GrowSmart3
                 _harvestPopup.Click += (s, e) => HideHarvestPopup();
                 Controls.Add(_harvestPopup);
                 _harvestPopup.ReadyRequested += ShowReadyToHarvest;
+                _harvestPopup.NotYetRequested += async row => await PostponeAsync(row);
                 _harvestPopup.TileDismissed += id =>
                 {
                     if (_ready.Row?.UserPlantId == id)   // only close it if it is showing this plant
@@ -620,7 +667,27 @@ namespace GrowSmart3
             _harvestPopup.BringToFront();
             CenterPopups();
         }
+        private async Task PostponeAsync(UserPlantRow row)
+        {
+            // the quantity popup may be open for this plant
+            if (_ready.Visible && _ready.Row?.UserPlantId == row.UserPlantId)
+                _ready.Visible = false;
 
+            // block double clicks, because a second postpone would add the extra days again
+            var tile = _harvestPopup?.FindTile(row.UserPlantId);
+            if (tile != null) tile.Enabled = false;
+
+            try
+            {
+                await UserPlantRepository.PostponeHarvestAsync(row.UserPlantId);
+                _harvestPopup?.RemoveTile(row.UserPlantId);      // its date moved, so it leaves this popup
+            }
+            catch (Exception ex)
+            {
+                if (tile is { IsDisposed: false }) tile.Enabled = true;
+                MessageBox.Show(this, ex.Message, "Could not change the harvest date");
+            }
+        }
         private void HideHarvestPopup()
         {
             if (_harvestPopup != null) _harvestPopup.Visible = false;
@@ -684,7 +751,11 @@ namespace GrowSmart3
 
             _ = PumpToastsAsync();
         }
-
+        private void OnWatered(int userPlantId)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            BeginInvoke(new Action(async () => await LoadMyPlantsAsync()));
+        }
         private bool _pumping;
 
         private async Task PumpToastsAsync()
@@ -850,6 +921,70 @@ namespace GrowSmart3
 
             y = Math.Clamp(y, 0, Math.Max(0, ClientSize.Height - _ready.Height));
             _ready.Location = new Point(x, y);
+        }
+        private async void addFertilizer_Click(object? sender, EventArgs e)
+        {
+            using var dlg = new AddFertilizerDialog();
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+            try
+            {
+                await UserPlantRepository.AddFertilizerAsync(dlg.FertilizerName, dlg.Price);
+                await LoadFertilizersAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not save fertilizer",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private async Task LoadFertilizersAsync()
+        {
+            var items = await UserPlantRepository.GetFertilizersAsync();
+
+            flpExpenselist.SuspendLayout();
+            foreach (Control c in flpExpenselist.Controls.Cast<Control>().ToList())
+            {
+                flpExpenselist.Controls.Remove(c);
+                c.Dispose();
+            }
+
+            foreach (var f in items)
+            {
+                var tile = new Fertilizertile();
+                tile.SetFertilizer(f.Name, f.Price);
+                flpExpenselist.Controls.Add(tile);
+            }
+            flpExpenselist.ResumeLayout();
+
+            ResizeExpenseTiles();
+            UpdateTotalExpense();
+        }
+
+        private void ResizeExpenseTiles()
+        {
+            int width = flpExpenselist.ClientSize.Width;
+            flpExpenselist.SuspendLayout();
+            foreach (Control c in flpExpenselist.Controls)
+                c.Width = width - c.Margin.Horizontal;
+            flpExpenselist.ResumeLayout();
+        }
+
+        private void UpdateTotalExpense()
+        {
+            decimal total = flpExpenselist.Controls.OfType<Fertilizertile>().Sum(t => t.Price);
+            totalExpense.Text = $"Total: {total.ToString("C", Fertilizertile.Peso)}";
+        }
+        private void LogOut()
+        {
+            var answer = MessageBox.Show(this, "Do you want to log out?", "Log out",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes) return;
+
+            Session.Current = null;      // nobody is logged in any more
+            LoggedOut = true;
+            Close();                     // Form1 sees LoggedOut and shows itself again
         }
     }
 }

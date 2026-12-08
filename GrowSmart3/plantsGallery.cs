@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -12,6 +13,7 @@ namespace GrowSmart3
     public partial class plantsGallery : UserControl
     {
         private static readonly string[] ImageExt = { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };
+
         public plantsGallery()
         {
             InitializeComponent();
@@ -27,6 +29,9 @@ namespace GrowSmart3
             _back = ControlTree.All(this).First(c => c.Text.Trim() == "<");
             _add = ControlTree.All(this).First(c => c.Text.Trim() == "+");
 
+            _backBase = _back.Font;
+            _addBase = _add.Font;
+
             _back.Cursor = Cursors.Hand;
             _add.Cursor = Cursors.Hand;
             _back.Click += (s, e) => BackRequested?.Invoke();
@@ -40,10 +45,13 @@ namespace GrowSmart3
         private int _loadVersion;                       // guards against stale async loads
         private Control _back = null!;                  // the "<" control
         private Control _add = null!;
+        private float _scale = 1f;
+        private Font _backBase = null!, _addBase = null!;
         public event Action? BackRequested;
+        private const int Columns = 3;
         private void LayoutInner()
         {
-            const int pad = 8;
+            int pad = (int)(10 * _scale);
             int headerH = Math.Max(_back.Height, _add.Height) + pad * 2;
 
             _back.Location = new Point(pad, (headerH - _back.Height) / 2);
@@ -53,13 +61,16 @@ namespace GrowSmart3
         // two tiles per row
         private void FitTiles()
         {
+            int gap = Math.Max(2, (int)(4 * _scale));
             int inner = userSavedplants.ClientSize.Width - userSavedplants.Padding.Horizontal
-                        - SystemInformation.VerticalScrollBarWidth;   // always reserve the scrollbar
+                        - SystemInformation.VerticalScrollBarWidth;     // always reserve the scrollbar
+            int w = Math.Max(40, inner / Columns - gap * 2);
+
             userSavedplants.SuspendLayout();
             foreach (userGallerytile t in userSavedplants.Controls.OfType<userGallerytile>())
             {
-                int w = Math.Max(40, inner / 2 - t.Margin.Horizontal);
-                t.Size = new Size(w, (int)(w * 1.15));
+                t.Margin = new Padding(gap);
+                t.Size = new Size(w, t.HeightForWidth(w));
             }
             userSavedplants.ResumeLayout(true);
         }
@@ -104,6 +115,7 @@ namespace GrowSmart3
         {
             var tile = new userGallerytile();
             tile.SetPhoto(path, thumb, DateFromFile(path));
+            tile.ApplyFontScale(_scale);
             userSavedplants.Controls.Add(tile);
             if (atTop) userSavedplants.Controls.SetChildIndex(tile, 0);
             FitTiles();
@@ -155,7 +167,15 @@ namespace GrowSmart3
                 return d;
             return File.GetCreationTime(path);
         }
-
+        public void ApplyScale(float f)
+        {
+            _scale = f;
+            FontScale.Apply(_back, _backBase, f);
+            FontScale.Apply(_add, _addBase, f);
+            foreach (var t in userSavedplants.Controls.OfType<userGallerytile>())
+                t.ApplyFontScale(f);
+            LayoutInner();
+        }
         // small copy for the tile: keeps memory low and doesn't lock the file
         private static Bitmap? TryLoadThumbnail(string path, int max = 480)
         {
