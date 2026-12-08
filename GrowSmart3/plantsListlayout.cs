@@ -34,27 +34,6 @@ namespace GrowSmart3
             _ = LoadPictureAsync(row);
         }
 
-        private Image MakeInitialImage(string name)
-        {
-            int w = Math.Max(picturePlant.Width, 60);
-            int h = Math.Max(picturePlant.Height, 60);
-            string letter = string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[0].ToString().ToUpper();
-
-            var bmp = new Bitmap(w, h);
-            using var g = Graphics.FromImage(bmp);
-            g.Clear(Color.FromArgb(88, 130, 105));
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-
-            using var font = new Font("Segoe UI", h * 0.4f, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var format = new StringFormat
-            {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center
-            };
-            g.DrawString(letter, font, Brushes.White, new RectangleF(0, 0, w, h), format);
-            return bmp;
-        }
-
         private static string CleanName(string? name)
         {
             if (string.IsNullOrWhiteSpace(name)) return "";

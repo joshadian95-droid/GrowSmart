@@ -27,8 +27,7 @@ namespace GrowSmart3
         {
             InitializeComponent();
             DoubleBuffered = true;
-            backgroundImage = this.BackgroundImage;
-            this.BackgroundImage = SetOpacity(backgroundImage, 0.10f);
+           
             // capture the design-time layout BEFORE anything resizes the control
             _scaler = new ScaleHelper(this);
 
@@ -44,7 +43,9 @@ namespace GrowSmart3
             btnPlantcategories.Click += (s, e) => TogglePopup();
             Click += (s, e) => { if (_categoryPopup != null) _categoryPopup.Visible = false; };
             flpPlantslist.Click += (s, e) => { if (_categoryPopup != null) _categoryPopup.Visible = false; };
-
+            // constructor
+            UserPlantRepository.WateredChanged += OnWatered;
+            Disposed += (s, e) => UserPlantRepository.WateredChanged -= OnWatered;
             Resize += (s, e) => ScaleSection();
             flpPlantslist.Resize += (s, e) => FitWidth(flpPlantslist);
         }
@@ -69,6 +70,7 @@ namespace GrowSmart3
 
             if (changed)
             {
+                _gallery?.ApplyScale(_scaler.Scale);
                 RescaleCards();
                 if (_info != null) CardScaler.Apply(_info, _scaler.Scale);
                 if (_categoryPopup != null) CardScaler.Apply(_categoryPopup, _scaler.Scale);
@@ -279,6 +281,7 @@ namespace GrowSmart3
             }
 
             _gallery.Bounds = _info.Bounds;               // same place and size as plantsInfo
+            _gallery.ApplyScale(_scaler.Scale);        // and the same scale
             _gallery.SetPlant(_info.UserPlantId);
 
             _info.Visible = false;
@@ -298,6 +301,23 @@ namespace GrowSmart3
                 return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
+        }
+        private void OnWatered(int userPlantId)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            BeginInvoke(new Action(async () =>
+            {
+                try
+                {
+                    _rows = await UserPlantRepository.GetGrowingAsync();
+                    var row = _rows.FirstOrDefault(r => r.UserPlantId == userPlantId);
+                    if (row == null) return;
+
+                    flpPlantslist.Controls.OfType<allPlantslayout>()
+                        .FirstOrDefault(c => c.UserPlantId == userPlantId)?.SetPlant(row);
+                }
+                catch { }
+            }));
         }
         private void HidePlantInfo()
         {

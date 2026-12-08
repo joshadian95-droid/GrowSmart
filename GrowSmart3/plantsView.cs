@@ -181,7 +181,7 @@ namespace GrowSmart3
                 string? nickname = null;
                 int quantity = 1;
                 DateTime plantingDate = DateTime.Today;
-                int waterEveryDays = 2;
+                int waterEveryDays = 1;
 
                 await UserPlantRepository.AddAsync(_plant.PlantTypeId, nickname, quantity, location, plantingDate, waterEveryDays);
 

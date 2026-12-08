@@ -61,10 +61,15 @@
             checkedListBox1 = new CheckedListBox();
             btnNewPlant = new Button();
             panel1 = new Panel();
-            label1 = new Label();
+            userName = new Label();
             flowLayoutPanel1 = new FlowLayoutPanel();
             panel5 = new Panel();
+            logOutbutton = new Label();
             pictureBox1 = new PictureBox();
+            label1 = new Label();
+            flpExpenselist = new FlowLayoutPanel();
+            totalExpense = new Label();
+            addFertilizer = new Label();
             dashBoardPanel.SuspendLayout();
             panel4.SuspendLayout();
             panelReminder.SuspendLayout();
@@ -73,6 +78,7 @@
             panel2.SuspendLayout();
             pnlMyplants.SuspendLayout();
             flpMyplants.SuspendLayout();
+            panel1.SuspendLayout();
             flowLayoutPanel1.SuspendLayout();
             panel5.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
@@ -82,7 +88,7 @@
             // 
             btnDashboard.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             btnDashboard.FlatStyle = FlatStyle.Flat;
-            btnDashboard.Location = new Point(35, 147);
+            btnDashboard.Location = new Point(35, 153);
             btnDashboard.Margin = new Padding(3, 4, 3, 4);
             btnDashboard.Name = "btnDashboard";
             btnDashboard.Size = new Size(98, 31);
@@ -123,7 +129,7 @@
             dashBoardPanel.Controls.Add(pnlMyplants);
             dashBoardPanel.Controls.Add(btnNewPlant);
             dashBoardPanel.Controls.Add(panel1);
-            dashBoardPanel.Controls.Add(label1);
+            dashBoardPanel.Controls.Add(userName);
             dashBoardPanel.Dock = DockStyle.Fill;
             dashBoardPanel.Location = new Point(170, 0);
             dashBoardPanel.Margin = new Padding(3, 4, 3, 4);
@@ -356,9 +362,10 @@
             // label2
             // 
             label2.AutoSize = true;
-            label2.Location = new Point(348, 20);
+            label2.Font = new Font("Segoe UI", 11F);
+            label2.Location = new Point(329, 21);
             label2.Name = "label2";
-            label2.Size = new Size(73, 20);
+            label2.Size = new Size(92, 25);
             label2.TabIndex = 1;
             label2.Text = "Reminder";
             // 
@@ -406,7 +413,7 @@
             // 
             // btnNewPlant
             // 
-            btnNewPlant.Location = new Point(459, 491);
+            btnNewPlant.Location = new Point(459, 511);
             btnNewPlant.Margin = new Padding(3, 4, 3, 4);
             btnNewPlant.Name = "btnNewPlant";
             btnNewPlant.Size = new Size(282, 76);
@@ -417,22 +424,27 @@
             // 
             // panel1
             // 
+            panel1.Controls.Add(addFertilizer);
+            panel1.Controls.Add(totalExpense);
+            panel1.Controls.Add(flpExpenselist);
+            panel1.Controls.Add(label1);
             panel1.Location = new Point(459, 354);
             panel1.Margin = new Padding(3, 4, 3, 4);
             panel1.Name = "panel1";
-            panel1.Size = new Size(282, 123);
+            panel1.Size = new Size(282, 149);
             panel1.TabIndex = 4;
             // 
-            // label1
+            // userName
             // 
-            label1.AutoSize = true;
-            label1.BackColor = Color.Transparent;
-            label1.Font = new Font("Segoe UI", 26.25F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            label1.Location = new Point(8, 12);
-            label1.Name = "label1";
-            label1.Size = new Size(142, 60);
-            label1.TabIndex = 0;
-            label1.Text = "label1";
+            userName.AutoSize = true;
+            userName.BackColor = Color.Transparent;
+            userName.Font = new Font("Segoe UI Semibold", 25.8000011F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            userName.ForeColor = Color.FromArgb(244, 255, 233);
+            userName.Location = new Point(6, 5);
+            userName.Name = "userName";
+            userName.Size = new Size(130, 60);
+            userName.TabIndex = 0;
+            userName.Text = "Hello";
             // 
             // flowLayoutPanel1
             // 
@@ -449,14 +461,25 @@
             // 
             // panel5
             // 
+            panel5.Controls.Add(logOutbutton);
             panel5.Controls.Add(pictureBox1);
             panel5.Controls.Add(btnHarvestlog);
             panel5.Controls.Add(btnDashboard);
             panel5.Controls.Add(btnMyplants);
             panel5.Location = new Point(3, 3);
             panel5.Name = "panel5";
-            panel5.Size = new Size(170, 585);
+            panel5.Size = new Size(170, 597);
             panel5.TabIndex = 0;
+            // 
+            // logOutbutton
+            // 
+            logOutbutton.AutoSize = true;
+            logOutbutton.Font = new Font("Segoe UI Semibold", 12F, FontStyle.Bold);
+            logOutbutton.Location = new Point(42, 519);
+            logOutbutton.Name = "logOutbutton";
+            logOutbutton.Size = new Size(83, 28);
+            logOutbutton.TabIndex = 4;
+            logOutbutton.Text = "Log out";
             // 
             // pictureBox1
             // 
@@ -467,6 +490,44 @@
             pictureBox1.Size = new Size(125, 103);
             pictureBox1.TabIndex = 3;
             pictureBox1.TabStop = false;
+            // 
+            // label1
+            // 
+            label1.AutoSize = true;
+            label1.ForeColor = SystemColors.ButtonHighlight;
+            label1.Location = new Point(3, 8);
+            label1.Name = "label1";
+            label1.Size = new Size(124, 20);
+            label1.TabIndex = 0;
+            label1.Text = "Fertilizer Expense";
+            // 
+            // flpExpenselist
+            // 
+            flpExpenselist.Location = new Point(12, 36);
+            flpExpenselist.Name = "flpExpenselist";
+            flpExpenselist.Size = new Size(250, 82);
+            flpExpenselist.TabIndex = 1;
+            // 
+            // totalExpense
+            // 
+            totalExpense.AutoSize = true;
+            totalExpense.ForeColor = SystemColors.ButtonHighlight;
+            totalExpense.Location = new Point(173, 121);
+            totalExpense.Name = "totalExpense";
+            totalExpense.Size = new Size(45, 20);
+            totalExpense.TabIndex = 2;
+            totalExpense.Text = "Total:";
+            // 
+            // addFertilizer
+            // 
+            addFertilizer.AutoSize = true;
+            addFertilizer.Font = new Font("Segoe UI", 12F);
+            addFertilizer.ForeColor = SystemColors.ButtonHighlight;
+            addFertilizer.Location = new Point(236, 1);
+            addFertilizer.Name = "addFertilizer";
+            addFertilizer.Size = new Size(26, 28);
+            addFertilizer.TabIndex = 3;
+            addFertilizer.Text = "+";
             // 
             // Form2
             // 
@@ -492,15 +553,18 @@
             pnlMyplants.ResumeLayout(false);
             pnlMyplants.PerformLayout();
             flpMyplants.ResumeLayout(false);
+            panel1.ResumeLayout(false);
+            panel1.PerformLayout();
             flowLayoutPanel1.ResumeLayout(false);
             panel5.ResumeLayout(false);
+            panel5.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox1).EndInit();
             ResumeLayout(false);
         }
 
         #endregion
         private Panel dashBoardPanel;
-        private Label label1;
+        private Label userName;
         private Panel panel1;
         private Button btnNewPlant;
         private Button btnDashboard;
@@ -534,5 +598,10 @@
         private FlowLayoutPanel flowLayoutPanel1;
         private Panel panel5;
         private PictureBox pictureBox1;
+        private Label logOutbutton;
+        private Label label1;
+        private FlowLayoutPanel flpExpenselist;
+        private Label totalExpense;
+        private Label addFertilizer;
     }
 }

@@ -46,9 +46,14 @@ namespace GrowSmart3
             if (OriginalSize.Width == 0 || OriginalSize.Height == 0 ||
                 target.Width == 0 || target.Height == 0) return false;
 
-            FX = (float)target.Width / OriginalSize.Width;
-            FY = (float)target.Height / OriginalSize.Height;
-            float f = Math.Min(FX, FY);
+            return Apply((float)target.Width / OriginalSize.Width,
+                         (float)target.Height / OriginalSize.Height);
+        }
+        public bool Apply(float fx, float fy)
+        {
+            FX = fx;
+            FY = fy;
+            float f = Math.Min(fx, fy);
             bool changed = Math.Abs(f - Scale) > 0.01f;
             Scale = f;
 
@@ -62,8 +67,8 @@ namespace GrowSmart3
                 else
                     c.Bounds = new Rectangle(loc,
                         new Size((int)(o.Bounds.Width * FX), (int)(o.Bounds.Height * FY)));
-
-                if (c is Label or Button)
+                if (c is Label or Button or TextBoxBase or CheckBox)
+                    if (c is Label or Button)
                 {
                     float size = Math.Max(6f, o.Font.Size * f);
                     if (Math.Abs(c.Font.Size - size) > 0.5f)

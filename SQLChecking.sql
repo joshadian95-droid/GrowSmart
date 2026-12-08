@@ -1,0 +1,1 @@
+﻿SELECT UserId, Username, Email FROM dbo.Users ORDER BY UserId;

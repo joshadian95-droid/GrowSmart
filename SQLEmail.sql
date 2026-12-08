@@ -1,0 +1,1 @@
+﻿SELECT UserId, COUNT(*) AS Plants FROM dbo.UserPlants GROUP BY UserId;

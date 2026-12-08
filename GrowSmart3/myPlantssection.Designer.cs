@@ -32,6 +32,7 @@
             btnPlantcategories = new Button();
             lbPlantscategory = new Label();
             flpPlantslist = new FlowLayoutPanel();
+            label1 = new Label();
             panel1.SuspendLayout();
             SuspendLayout();
             // 
@@ -73,13 +74,26 @@
             flpPlantslist.Size = new Size(352, 364);
             flpPlantslist.TabIndex = 0;
             // 
+            // label1
+            // 
+            label1.AutoSize = true;
+            label1.BackColor = Color.Transparent;
+            label1.Font = new Font("Segoe UI", 21F, FontStyle.Bold);
+            label1.ForeColor = Color.FromArgb(244, 255, 233);
+            label1.Location = new Point(27, 14);
+            label1.Name = "label1";
+            label1.Size = new Size(184, 47);
+            label1.TabIndex = 1;
+            label1.Text = "My Plants";
+            // 
             // myPlantssection
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = SystemColors.ActiveCaption;
+            BackColor = SystemColors.Control;
             BackgroundImage = Properties.Resources._17977aaa_690c_4bd9_a8cc_d579f9fa3330;
             BackgroundImageLayout = ImageLayout.Stretch;
+            Controls.Add(label1);
             Controls.Add(panel1);
             DoubleBuffered = true;
             Name = "myPlantssection";
@@ -87,6 +101,7 @@
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
@@ -95,5 +110,6 @@
         private FlowLayoutPanel flpPlantslist;
         private Button btnPlantcategories;
         private Label lbPlantscategory;
+        private Label label1;
     }
 }
